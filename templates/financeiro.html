@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Financeiro · Veterani{% endblock %}
+{% block content %}
+<style>
+.fin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:18px 0}.fin-card{border:1px solid #485066;background:#111827;border-radius:16px;padding:18px}.fin-card h3{margin:0 0 12px}.fin-amount{font-size:23px;font-weight:750;margin:3px 0 12px}.fin-muted{opacity:.75;font-size:13px}.fin-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.fin-form label{display:flex;flex-direction:column;gap:6px}.fin-form input,.fin-form select,.fin-form textarea{background:#101724;color:#fff;border:1px solid #526079;border-radius:10px;padding:12px;width:100%;box-sizing:border-box}.fin-history{overflow-x:auto}.fin-history table{width:100%;min-width:760px;border-collapse:collapse}.fin-history th,.fin-history td{padding:12px;border-bottom:1px solid #343b4b;text-align:left}.fin-pill{font-size:12px;opacity:.8}.fin-void{opacity:.55}.fin-form .wide{grid-column:1/-1}
+</style>
+<section class="hero"><div><span class="eyebrow">ADMINISTRADOR E GERENTE</span><h1>Financeiro</h1><p>Distribuição manual. Percentuais de referência: Caixa 50%, Reserva de emergência 25% e Leilão 25%. Valores limpos e sujos permanecem separados.</p></div></section>
+<div class="fin-grid">
+{% for key, title, percentage in [('caixa','Caixa','50%'),('reserva','Reserva de emergência','25%'),('leilao','Leilão','25%')] %}
+<article class="fin-card"><h3>{{ title }} <span class="fin-pill">{{ percentage }}</span></h3><div class="fin-muted">Dinheiro limpo</div><div class="fin-amount">R$ {{ '%.2f'|format(balances[key].clean_balance if key in balances else 0)|replace('.',',') }}</div><div class="fin-muted">Dinheiro sujo</div><div class="fin-amount">R$ {{ '%.2f'|format(balances[key].dirty_balance if key in balances else 0)|replace('.',',') }}</div></article>
+{% endfor %}
+</div>
+<section class="panel" style="padding:20px;margin:18px 0"><h2>Novo lançamento</h2><p>Informe manualmente os valores. Entradas aumentam o saldo; saídas diminuem. Fotos são opcionais.</p>
+<form method="post" enctype="multipart/form-data" class="fin-form">
+<input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Categoria<select name="category" required>{% for key,title in categories.items() %}<option value="{{ key }}">{{ title }}</option>{% endfor %}</select></label>
+<label>Movimentação<select name="direction" required><option value="entrada">Entrada</option><option value="saida">Saída</option></select></label>
+<label>Dinheiro limpo (R$)<input name="clean_amount" inputmode="decimal" placeholder="0,00" value="0,00" required></label>
+<label>Dinheiro sujo (R$)<input name="dirty_amount" inputmode="decimal" placeholder="0,00" value="0,00" required></label>
+<label>Foto da maleta — limpo<input type="file" name="photo_limpo" accept="image/png,image/jpeg,image/webp"></label>
+<label>Foto da maleta — sujo<input type="file" name="photo_sujo" accept="image/png,image/jpeg,image/webp"></label>
+<label class="wide">Observações<textarea name="notes" maxlength="1000" rows="2" placeholder="Detalhes do lançamento"></textarea></label>
+<div class="wide"><button class="btn primary" type="submit">Registrar lançamento</button></div>
+</form></section>
+<section class="panel" style="padding:20px"><h2>Histórico de lançamentos</h2><p>Os registros estornados continuam visíveis para auditoria. O histórico exibe até os 150 lançamentos mais recentes.</p>
+<div class="fin-history"><table><thead><tr><th>Data</th><th>Categoria</th><th>Operação</th><th>Limpo</th><th>Sujo</th><th>Responsável</th><th>Comprovantes</th><th>Ações</th></tr></thead><tbody>
+{% for e in entries %}<tr class="{{ 'fin-void' if e.voided_at else '' }}"><td>{{ e.created_at.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ categories[e.category] }}</td><td>{{ 'Estornado' if e.voided_at else ('Entrada' if e.direction=='entrada' else 'Saída') }}{% if e.notes %}<div class="fin-muted">{{ e.notes }}</div>{% endif %}{% if e.voided_at %}<div class="fin-muted">Por {{ e.voided_name or 'Usuário' }} em {{ e.voided_at.strftime('%d/%m/%Y %H:%M') }}</div>{% endif %}</td><td>R$ {{ '%.2f'|format(e.clean_amount)|replace('.',',') }}</td><td>R$ {{ '%.2f'|format(e.dirty_amount)|replace('.',',') }}</td><td>{{ e.author_name or 'Usuário' }}</td><td>{% if e.clean_photo_id %}<a href="{{ url_for('finance_receipt',receipt_id=e.clean_photo_id) }}" target="_blank" rel="noopener">Limpo</a>{% endif %} {% if e.dirty_photo_id %}<a href="{{ url_for('finance_receipt',receipt_id=e.dirty_photo_id) }}" target="_blank" rel="noopener">Sujo</a>{% endif %}</td><td>{% if not e.voided_at %}<form method="post" action="{{ url_for('finance_void',entry_id=e.id) }}" onsubmit="return confirm('Estornar este lançamento? O registro permanecerá no histórico.');"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn" type="submit">Estornar</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="8">Nenhum lançamento registrado.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

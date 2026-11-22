@@ -11,6 +11,7 @@ import unicodedata
 from functools import wraps
 from io import BytesIO, StringIO
 import csv
+from decimal import Decimal, InvalidOperation
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -175,6 +176,26 @@ def init_db():
                 )
             """)
             cur.execute("CREATE INDEX IF NOT EXISTS ix_admin_audit_created ON admin_audit_log(created_at DESC)")
+            cur.execute("""CREATE TABLE IF NOT EXISTS finance_entries (
+                id BIGSERIAL PRIMARY KEY,
+                category TEXT NOT NULL CHECK (category IN ('caixa','reserva','leilao')),
+                direction TEXT NOT NULL CHECK (direction IN ('entrada','saida')),
+                clean_amount NUMERIC(16,2) NOT NULL DEFAULT 0 CHECK(clean_amount >= 0),
+                dirty_amount NUMERIC(16,2) NOT NULL DEFAULT 0 CHECK(dirty_amount >= 0),
+                notes TEXT NOT NULL DEFAULT '',
+                author_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                voided_at TIMESTAMPTZ,
+                voided_by BIGINT REFERENCES users(id) ON DELETE SET NULL
+            )""")
+            cur.execute("""CREATE TABLE IF NOT EXISTS finance_receipts (
+                id BIGSERIAL PRIMARY KEY,
+                entry_id BIGINT NOT NULL REFERENCES finance_entries(id) ON DELETE CASCADE,
+                money_type TEXT NOT NULL CHECK(money_type IN ('limpo','sujo')),
+                image_data BYTEA NOT NULL,
+                mime TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )""")
             cur.execute("""CREATE TABLE IF NOT EXISTS investigative_folders (id BIGSERIAL PRIMARY KEY, title TEXT NOT NULL, created_by BIGINT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ DEFAULT NOW())""")
             cur.execute("""CREATE TABLE IF NOT EXISTS investigative_entries (id BIGSERIAL PRIMARY KEY, folder_id BIGINT NOT NULL REFERENCES investigative_folders(id) ON DELETE CASCADE, author_id BIGINT REFERENCES users(id) ON DELETE SET NULL, body TEXT, image_data BYTEA, image_mime TEXT, created_at TIMESTAMPTZ DEFAULT NOW())""")
             cur.execute("ALTER TABLE investigative_folders ADD COLUMN IF NOT EXISTS cover_data BYTEA")
@@ -979,6 +1000,7 @@ def restrict_manager_access():
         "admin_user_reject",
         "admin_calculator",
         "admin_calculator_app",
+        "finance_dashboard", "finance_receipt", "finance_void",
         "admin_trades",
         "admin_trade_save",
         "admin_trade_delete",
@@ -1973,6 +1995,109 @@ def submission_image(submission_id):
         download_name=name or f"comprovante-{submission_id}-{index}",
         as_attachment=False
     )
+
+
+FINANCE_CATEGORIES = {"caixa": "Caixa", "reserva": "Reserva de emergência", "leilao": "Leilão"}
+
+
+def _finance_amount(raw):
+    raw = (raw or "0").strip().replace(" ", "")
+    if "," in raw:
+        raw = raw.replace(".", "").replace(",", ".")
+    try:
+        amount = Decimal(raw)
+    except (InvalidOperation, ValueError):
+        raise ValueError("Informe valores numéricos válidos.")
+    if not amount.is_finite() or amount < 0 or amount > Decimal("999999999999.99") or amount.as_tuple().exponent < -2:
+        raise ValueError("Os valores devem ser positivos e ter até duas casas decimais.")
+    return amount
+
+
+@app.route("/financeiro", methods=["GET", "POST"])
+@staff_required
+def finance_dashboard():
+    if request.method == "POST":
+        validate_csrf()
+        try:
+            category = request.form.get("category", "")
+            direction = request.form.get("direction", "")
+            if category not in FINANCE_CATEGORIES or direction not in ("entrada", "saida"):
+                raise ValueError("Categoria ou tipo de movimentação inválido.")
+            clean = _finance_amount(request.form.get("clean_amount"))
+            dirty = _finance_amount(request.form.get("dirty_amount"))
+            if not clean and not dirty:
+                raise ValueError("Informe pelo menos um valor maior que zero.")
+            photos = []
+            for kind in ("limpo", "sujo"):
+                file = request.files.get("photo_" + kind)
+                if file and file.filename:
+                    data = file.read(2 * 1024 * 1024 + 1)
+                    if len(data) > 2 * 1024 * 1024:
+                        raise ValueError("Cada foto deve ter no máximo 2 MB.")
+                    mime = file.mimetype
+                    signatures = ((mime == 'image/jpeg' and data.startswith(b'\xff\xd8\xff')) or
+                                  (mime == 'image/png' and data.startswith(b'\x89PNG\r\n\x1a\n')) or
+                                  (mime == 'image/webp' and data[:4] == b'RIFF' and data[8:12] == b'WEBP'))
+                    if not signatures:
+                        raise ValueError("Envie fotos JPG, PNG ou WebP válidas.")
+                    photos.append((kind, data, mime))
+            with get_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("""INSERT INTO finance_entries(category,direction,clean_amount,dirty_amount,notes,author_id)
+                                   VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
+                                (category, direction, clean, dirty, request.form.get('notes','').strip()[:1000], get_current_user()['id']))
+                    entry_id = cur.fetchone()['id']
+                    for kind, data, mime in photos:
+                        cur.execute("INSERT INTO finance_receipts(entry_id,money_type,image_data,mime) VALUES (%s,%s,%s,%s)",
+                                    (entry_id, kind, data, mime))
+            flash("Lançamento registrado com sucesso.", "success")
+            return redirect(url_for('finance_dashboard'))
+        except ValueError as exc:
+            flash(str(exc), "error")
+        except Exception:
+            app.logger.exception("Erro ao registrar movimentação financeira")
+            flash("Não foi possível salvar o lançamento.", "error")
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""SELECT category,
+                          COALESCE(SUM(CASE WHEN direction='entrada' THEN clean_amount ELSE -clean_amount END),0) AS clean_balance,
+                          COALESCE(SUM(CASE WHEN direction='entrada' THEN dirty_amount ELSE -dirty_amount END),0) AS dirty_balance
+                          FROM finance_entries WHERE voided_at IS NULL GROUP BY category""")
+            balances = {r['category']:r for r in cur.fetchall()}
+            cur.execute("""SELECT e.*, u.name AS author_name, v.name AS voided_name,
+                         (SELECT id FROM finance_receipts WHERE entry_id=e.id AND money_type='limpo' LIMIT 1) AS clean_photo_id,
+                         (SELECT id FROM finance_receipts WHERE entry_id=e.id AND money_type='sujo' LIMIT 1) AS dirty_photo_id
+                         FROM finance_entries e LEFT JOIN users u ON u.id=e.author_id
+                         LEFT JOIN users v ON v.id=e.voided_by ORDER BY e.created_at DESC, e.id DESC LIMIT 150""")
+            entries = cur.fetchall()
+    return render_template('financeiro.html', categories=FINANCE_CATEGORIES, balances=balances, entries=entries)
+
+
+@app.get('/financeiro/comprovante/<int:receipt_id>')
+@staff_required
+def finance_receipt(receipt_id):
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute('SELECT image_data,mime FROM finance_receipts WHERE id=%s', (receipt_id,))
+            item = cur.fetchone()
+    if not item:
+        abort(404)
+    response = send_file(BytesIO(bytes(item['image_data'])), mimetype=item['mime'])
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@app.post('/financeiro/<int:entry_id>/estornar')
+@staff_required
+def finance_void(entry_id):
+    validate_csrf()
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute('UPDATE finance_entries SET voided_at=NOW(),voided_by=%s WHERE id=%s AND voided_at IS NULL RETURNING id',
+                        (get_current_user()['id'], entry_id))
+            updated = cur.fetchone()
+    flash('Lançamento estornado; histórico preservado.' if updated else 'Lançamento não encontrado ou já estornado.', 'success' if updated else 'error')
+    return redirect(url_for('finance_dashboard'))
 
 
 @app.route("/admin")
