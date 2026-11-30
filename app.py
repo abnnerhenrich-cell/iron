@@ -3694,6 +3694,48 @@ def admin_export(kind):
     data=('\ufeff'+out.getvalue()).encode('utf-8')
     return send_file(BytesIO(data), mimetype='text/csv; charset=utf-8', as_attachment=True, download_name=f'veterani-{kind}-{date.today().isoformat()}.csv')
 
+CALC_PRODUCTS = [
+    {"id":"ak103","name":"AK-103","materials":[["Fios de Cobre",2],["Real Sujo",2000],["Peças de Arma Média",1],["Mola de Metal",2],["Tubo de Plástico",2],["Parafusos Pequenos",2],["Mecanismo de Gatilho",1]]},
+    {"id":"c4","name":"C4 Grande","materials":[["Real Sujo",500],["Explosivos",4]]},
+    {"id":"tar21","name":"Tar-21","materials":[["Receptor Inferior Usinado",1],["Fios de Cobre",3],["Real Sujo",3000],["Peças de Arma Pesada",1],["Receptor Inferior",1],["Mola de Metal",3],["Tubo de Plástico",3],["Parafusos Pequenos",3]]},
+]
+CALC_TYPES = ["CPF", "CNPJ", "Parceria", "Aliança"]
+
+def render_calculator_app():
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS calculator_prices (product TEXT NOT NULL, category TEXT NOT NULL, price NUMERIC(16,2) NOT NULL CHECK(price >= 0), PRIMARY KEY(product, category))")
+            cur.execute("SELECT product, category, price FROM calculator_prices")
+            prices = {p["id"]: {} for p in CALC_PRODUCTS}
+            for row in cur.fetchall():
+                if row["product"] in prices:
+                    prices[row["product"]][row["category"]] = float(row["price"])
+    return render_template("admin_calculator_app.html", products=CALC_PRODUCTS, categories=CALC_TYPES, prices=prices, can_edit=get_current_user()["role"] == "admin")
+
+@app.post("/admin/calculadora/precos")
+@admin_required
+def calculator_prices_save():
+    validate_csrf()
+    values = []
+    for product in CALC_PRODUCTS:
+        for category in CALC_TYPES:
+            raw = request.form.get(product["id"] + "_" + category, "").strip()
+            try:
+                value = Decimal(raw) if raw else None
+                if value is not None and (not value.is_finite() or value < 0 or value >= Decimal("100000000000000") or value != value.quantize(Decimal("0.01"))):
+                    raise ValueError()
+            except (InvalidOperation, ValueError):
+                abort(400, "Preço inválido")
+            values.append((product["id"], category, value))
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            for product, category, value in values:
+                if value is None:
+                    cur.execute("DELETE FROM calculator_prices WHERE product=%s AND category=%s", (product, category))
+                else:
+                    cur.execute("INSERT INTO calculator_prices(product,category,price) VALUES (%s,%s,%s) ON CONFLICT(product,category) DO UPDATE SET price=EXCLUDED.price", (product,category,value))
+    return redirect(url_for("admin_calculator_app"))
+
 @app.route("/calculadora")
 @login_required
 def calculator():
@@ -3703,7 +3745,7 @@ def calculator():
 @app.route("/calculadora/app")
 @login_required
 def calculator_app():
-    return render_template("admin_calculator_app.html")
+    return render_calculator_app()
 
 
 
@@ -4224,7 +4266,7 @@ def admin_calculator():
 @app.route("/admin/calculadora/app")
 @staff_required
 def admin_calculator_app():
-    return render_template("admin_calculator_app.html")
+    return render_calculator_app()
 
 @app.after_request
 def disable_dynamic_page_cache(response):

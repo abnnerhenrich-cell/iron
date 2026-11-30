@@ -39,172 +39,28 @@
       </button>
     </section>
 
+    {% if can_edit %}
+    <details class="produto"><summary>Configurar preços de venda</summary>
+      <form method="post" action="{{ url_for('calculator_prices_save') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        {% for p in products %}<h2>{{ p.name }}</h2><div class="resources">
+          {% for c in categories %}<label class="resource">{{ c }}<input type="number" min="0" max="99999999999999.99" step="0.01" name="{{ p.id }}_{{ c }}" value="{{ prices[p.id].get(c, '') }}" placeholder="A definir"></label>{% endfor %}
+        </div>{% endfor %}<button class="summary-action" type="submit">Salvar preços</button>
+      </form>
+    </details>{% endif %}
     <div class="product-grid">
-      <section class="produto" data-product="colete">
-        <div class="card-header">
-          <div>
-            <span class="card-kicker">PRODUÇÃO</span>
-            <h2>Colete</h2>
-          </div>
-          <span class="card-index">01</span>
-        </div>
-
-        <div class="field-group">
-          <label for="qtdColete">Quantidade</label>
-          <div class="stepper">
-            <button type="button" class="stepper-btn" data-step="-1" data-target="qtdColete" aria-label="Diminuir coletes">−</button>
-            <input class="quantidade" id="qtdColete" type="number" min="0" step="1" inputmode="numeric" value="0">
-            <button type="button" class="stepper-btn" data-step="1" data-target="qtdColete" aria-label="Aumentar coletes">+</button>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">Tipo</span>
-          <div class="segmented" id="tiposColete" role="group" aria-label="Tipo de colete">
-            <button type="button" class="ativo" data-value="cpf">CPF</button>
-            <button type="button" data-value="pj">PJ</button>
-            <button type="button" data-value="parceria">Parceria</button>
-            <button type="button" data-value="alianca">Aliança</button>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">Acréscimo</span>
-          <div class="segmented compact" id="acrescimoColete" role="group" aria-label="Acréscimo do colete">
-            <button type="button" class="ativo" data-value="0">0%</button>
-            <button type="button" data-value="15">+15%</button>
-            <button type="button" data-value="20">+20%</button>
-            <button type="button" data-value="30">+30%</button>
-          </div>
-        </div>
-
-        <div class="resources">
-          <div class="resource"><span>Placas</span><strong id="coletePlacas">0</strong></div>
-          <div class="resource"><span>Lonas</span><strong id="coleteLonas">0</strong></div>
-        </div>
-
-        <div class="price-line"><span>Total</span><strong id="totalColete">R$ 0,00</strong></div>
+    {% for p in products %}
+      <section class="produto" data-product="{{ p.id }}">
+        <div class="card-header"><div><span class="card-kicker">PRODUÇÃO • GTA RP</span><h2>{{ p.name }}</h2></div><span class="card-index">0{{ loop.index }}</span></div>
+        <div class="field-group"><label>Quantidade</label><div class="stepper"><button type="button" class="stepper-btn" data-step="-1">−</button><input class="quantidade" type="number" min="0" step="1" value="0"><button type="button" class="stepper-btn" data-step="1">+</button></div></div>
+        <div class="field-group"><span class="field-label">Tipo</span><div class="segmented types">{% for c in categories %}<button type="button" data-value="{{ c }}" class="{{ 'ativo' if loop.first else '' }}">{{ c }}</button>{% endfor %}</div></div>
+        <div class="field-group"><span class="field-label">Acréscimo</span><div class="segmented compact additions">{% for n in [0,15,20,30] %}<button type="button" data-value="{{ n }}" class="{{ 'ativo' if loop.first else '' }}">{{ n }}%</button>{% endfor %}</div></div>
+        <div class="resources">{% for m in p.materials %}<div class="resource"><span>{{ m[0] }}</span><strong data-amount="{{ m[1] }}">0</strong></div>{% endfor %}</div>
+        <div class="price-line"><span>Preço unitário</span><strong class="unit">Preço a definir</strong></div>
+        <div class="price-line"><span>Total</span><strong class="total">Preço a definir</strong></div>
       </section>
-
-      <section class="produto" data-product="hacker">
-        <div class="card-header">
-          <div><span class="card-kicker">TECNOLOGIA</span><h2>Celular Hacker</h2></div>
-          <span class="card-index">02</span>
-        </div>
-
-        <div class="field-group">
-          <label for="qtdHacker">Quantidade</label>
-          <div class="stepper">
-            <button type="button" class="stepper-btn" data-step="-1" data-target="qtdHacker" aria-label="Diminuir celulares">−</button>
-            <input class="quantidade" id="qtdHacker" type="number" min="0" step="1" inputmode="numeric" value="0">
-            <button type="button" class="stepper-btn" data-step="1" data-target="qtdHacker" aria-label="Aumentar celulares">+</button>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">Tipo</span>
-          <div class="segmented" id="tiposHacker" role="group" aria-label="Tipo de celular hacker">
-            <button type="button" class="ativo" data-value="normal">Normal</button>
-            <button type="button" data-value="alianca">Aliança</button>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">Acréscimo</span>
-          <div class="segmented compact" id="acrescimoHacker" role="group" aria-label="Acréscimo do celular hacker">
-            <button type="button" class="ativo" data-value="0">0%</button>
-            <button type="button" data-value="15">+15%</button>
-            <button type="button" data-value="20">+20%</button>
-            <button type="button" data-value="30">+30%</button>
-          </div>
-        </div>
-
-        <div class="resources resources-3">
-          <div class="resource"><span>Celular</span><strong id="hackerCelular">0</strong></div>
-          <div class="resource"><span>Fios</span><strong id="hackerFios">0</strong></div>
-          <div class="resource"><span>Tubos</span><strong id="hackerTubos">0</strong></div>
-          <div class="resource"><span>Fitas</span><strong id="hackerFitas">0</strong></div>
-          <div class="resource"><span>Porcas</span><strong id="hackerPorcas">0</strong></div>
-          <div class="resource"><span>Parafusos</span><strong id="hackerParafusos">0</strong></div>
-        </div>
-
-        <div class="unit-price"><span>Valor unitário</span><strong id="precoHacker">R$ 95.000,00</strong></div>
-        <div class="price-line"><span>Total</span><strong id="totalHacker">R$ 0,00</strong></div>
-      </section>
-
-      <section class="produto" data-product="circuito">
-        <div class="card-header">
-          <div><span class="card-kicker">ELETRÔNICA</span><h2>Circuito Eletrônico</h2></div>
-          <span class="card-index">03</span>
-        </div>
-
-        <div class="field-group">
-          <label for="qtdCircuito">Quantidade</label>
-          <div class="stepper">
-            <button type="button" class="stepper-btn" data-step="-1" data-target="qtdCircuito" aria-label="Diminuir circuitos">−</button>
-            <input class="quantidade" id="qtdCircuito" type="number" min="0" step="1" inputmode="numeric" value="0">
-            <button type="button" class="stepper-btn" data-step="1" data-target="qtdCircuito" aria-label="Aumentar circuitos">+</button>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">Tipo</span>
-          <div class="segmented" id="tiposCircuito" role="group" aria-label="Tipo de circuito">
-            <button type="button" class="ativo" data-value="normal">Normal</button>
-            <button type="button" data-value="alianca">Aliança</button>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">Acréscimo</span>
-          <div class="segmented compact" id="acrescimoCircuito" role="group" aria-label="Acréscimo do circuito">
-            <button type="button" class="ativo" data-value="0">0%</button>
-            <button type="button" data-value="15">+15%</button>
-            <button type="button" data-value="20">+20%</button>
-            <button type="button" data-value="30">+30%</button>
-          </div>
-        </div>
-
-        <div class="resources">
-          <div class="resource"><span>Alumínio</span><strong id="circuitoAluminio">0</strong></div>
-          <div class="resource"><span>Cobre</span><strong id="circuitoCobre">0</strong></div>
-          <div class="resource"><span>Plástico</span><strong id="circuitoPlastico">0</strong></div>
-          <div class="resource"><span>Chapa</span><strong id="circuitoChapa">0</strong></div>
-        </div>
-
-        <div class="unit-price"><span>Valor unitário</span><strong id="precoCircuito">R$ 57.000,00</strong></div>
-        <div class="price-line"><span>Total</span><strong id="totalCircuito">R$ 0,00</strong></div>
-      </section>
-
-      <section class="produto" data-product="placa">
-        <div class="card-header">
-          <div><span class="card-kicker">MATERIAIS</span><h2>Placa Blindada</h2></div>
-          <span class="card-index">04</span>
-        </div>
-
-        <div class="field-group">
-          <label for="qtdPlaca">Quantidade</label>
-          <div class="stepper">
-            <button type="button" class="stepper-btn" data-step="-1" data-target="qtdPlaca" aria-label="Diminuir placas extras">−</button>
-            <input class="quantidade" id="qtdPlaca" type="number" min="0" step="1" inputmode="numeric" value="0">
-            <button type="button" class="stepper-btn" data-step="1" data-target="qtdPlaca" aria-label="Aumentar placas extras">+</button>
-          </div>
-        </div>
-
-        <div class="resources resources-4">
-          <div class="resource"><span>Cobre</span><strong id="placaCobre">0</strong></div>
-          <div class="resource"><span>Alumínio</span><strong id="placaAluminio">0</strong></div>
-          <div class="resource"><span>Plástico</span><strong id="placaPlastico">0</strong></div>
-          <div class="resource"><span>Vidro</span><strong id="placaVidro">0</strong></div>
-          <div class="resource"><span>Borracha</span><strong id="placaBorracha">0</strong></div>
-          <div class="resource"><span>Placa</span><strong id="placaBase">0</strong></div>
-          <div class="resource"><span>Chapas</span><strong id="placaChapas">0</strong></div>
-          <div class="resource resource-money"><span>Dinheiro sujo</span><strong id="placaSujo">R$ 0,00</strong></div>
-        </div>
-        <div class="notice">Item sem valor de venda.</div>
-      </section>
-    </div>
-
+    {% endfor %}</div>
+    <script type="application/json" id="calc-prices">{{ prices|tojson }}</script>
     <footer>
       <span>Veterani</span>
       <p>Os valores são calculados automaticamente conforme as opções selecionadas.</p>
@@ -212,6 +68,6 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="{{ url_for('static', filename='calculadora/script.js') }}?v=15" defer></script>
+  <script src="{{ url_for('static', filename='calculadora/script.js') }}?v=20261130" defer></script>
 </body>
 </html>
