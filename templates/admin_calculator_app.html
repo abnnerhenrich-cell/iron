@@ -39,15 +39,6 @@
       </button>
     </section>
 
-    {% if can_edit %}
-    <details class="produto"><summary>Configurar preços de venda</summary>
-      <form method="post" action="{{ url_for('calculator_prices_save') }}">
-        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        {% for p in products %}<h2>{{ p.name }}</h2><div class="resources">
-          {% for c in categories %}<label class="resource">{{ c }}<input type="number" min="0" max="99999999999999.99" step="0.01" name="{{ p.id }}_{{ c }}" value="{{ prices[p.id].get(c, '') }}" placeholder="A definir"></label>{% endfor %}
-        </div>{% endfor %}<button class="summary-action" type="submit">Salvar preços</button>
-      </form>
-    </details>{% endif %}
     <div class="product-grid">
     {% for p in products %}
       <section class="produto" data-product="{{ p.id }}">
