@@ -3710,6 +3710,8 @@ CALC_PRODUCTS = [
     {"id": "mola", "name": "Mola de Metal", "materials": [["Alumínio", 15], ["Barra de Ferro", 6]]},
     {"id": "explosivos", "name": "Explosivos", "materials": [["Vidro", 35], ["Frasco de Pólvora", 10], ["Plástico", 35], ["Fita Adesiva", 3], ["Lixo Eletrônico", 1]]},
     {"id": "gazua", "name": "Gazua", "materials": [["Alumínio", 30], ["Cobre", 30], ["Chapa de Metal", 2]]},
+    {"id": "corpo_rifle", "name": "Corpo de Rifle", "materials": [["Real Sujo", 1000], ["Peças de Armas", 6]]},
+    {"id": "pecas_pesada", "name": "Peças de Arma Pesada", "materials": [["Alumínio", 75], ["Cobre", 75], ["Real Sujo", 1000], ["Plástico", 125], ["Corpo de Rifle", 1], ["Borracha", 125], ["Peças de Armas", 2]]},
 ]
 CALC_TYPES = ["CPF", "CNPJ", "Parceria", "Aliança"]
 
