@@ -3698,6 +3698,9 @@ CALC_PRODUCTS = [
     {"id":"ak103","name":"AK-103","materials":[["Fios de Cobre",2],["Real Sujo",2000],["Peças de Arma Média",1],["Mola de Metal",2],["Tubo de Plástico",2],["Parafusos Pequenos",2],["Mecanismo de Gatilho",1]]},
     {"id":"c4","name":"C4 Grande","materials":[["Real Sujo",500],["Explosivos",4]]},
     {"id":"tar21","name":"Tar-21","materials":[["Receptor Inferior Usinado",1],["Fios de Cobre",3],["Real Sujo",3000],["Peças de Arma Pesada",1],["Receptor Inferior",1],["Mola de Metal",3],["Tubo de Plástico",3],["Parafusos Pequenos",3]]},
+    {"id": "m4a4", "name": "M4A4", "materials": [["Receptor Inferior Usinado", 1], ["Fios de Cobre", 8], ["Real Sujo", 10000], ["Peças de Arma Pesada", 1], ["Receptor Inferior", 1], ["Peças de Arma Média", 1], ["Tubo de Plástico", 8], ["Parafusos Pequenos", 8], ["Mecanismo de Gatilho", 1]]},
+    {"id": "qbz95", "name": "QBZ-95", "materials": [["Fios de Cobre", 5], ["Real Sujo", 5000], ["Peças de Arma Pesada", 1], ["Receptor Inferior", 1], ["Mola de Metal", 5], ["Tubo de Plástico", 5], ["Parafusos Pequenos", 5], ["Mecanismo de Gatilho", 1]]},
+    {"id": "tec9", "name": "Tec-9", "materials": [["Fios de Cobre", 1], ["Real Sujo", 3500], ["Peças de Arma Leve", 1], ["Mola de Metal", 1], ["Tubo de Plástico", 1], ["Parafusos Pequenos", 1], ["Mecanismo de Gatilho", 1], ["Talas de Madeira", 1]]},
 ]
 CALC_TYPES = ["CPF", "CNPJ", "Parceria", "Aliança"]
 
