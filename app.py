@@ -3701,6 +3701,15 @@ CALC_PRODUCTS = [
     {"id": "m4a4", "name": "M4A4", "materials": [["Receptor Inferior Usinado", 1], ["Fios de Cobre", 8], ["Real Sujo", 10000], ["Peças de Arma Pesada", 1], ["Receptor Inferior", 1], ["Peças de Arma Média", 1], ["Tubo de Plástico", 8], ["Parafusos Pequenos", 8], ["Mecanismo de Gatilho", 1]]},
     {"id": "qbz95", "name": "QBZ-95", "materials": [["Fios de Cobre", 5], ["Real Sujo", 5000], ["Peças de Arma Pesada", 1], ["Receptor Inferior", 1], ["Mola de Metal", 5], ["Tubo de Plástico", 5], ["Parafusos Pequenos", 5], ["Mecanismo de Gatilho", 1]]},
     {"id": "tec9", "name": "Tec-9", "materials": [["Fios de Cobre", 1], ["Real Sujo", 3500], ["Peças de Arma Leve", 1], ["Mola de Metal", 1], ["Tubo de Plástico", 1], ["Parafusos Pequenos", 1], ["Mecanismo de Gatilho", 1], ["Talas de Madeira", 1]]},
+    {"id": "pecas_media", "name": "Peças de Arma Média", "materials": [["Alumínio", 30], ["Cobre", 30], ["Real Sujo", 1000], ["Vidro", 30], ["Borracha", 30], ["Corpo de Sub", 1], ["Peças de Armas", 1]]},
+    {"id": "pecas_leve", "name": "Peças de Arma Leve", "materials": [["Alumínio", 25], ["Cobre", 25], ["Real Sujo", 1000], ["Vidro", 25], ["Corpo de Pistola", 1], ["Borracha", 25], ["Peças de Armas", 2]]},
+    {"id": "pecas_armas", "name": "Peças de Armas", "materials": [["Real Sujo", 1000], ["Engrenagem", 1], ["Sucata de Metal", 175]]},
+    {"id": "corpo_sub", "name": "Corpo de Sub", "materials": [["Real Sujo", 500], ["Peças de Armas", 6]]},
+    {"id": "parafusos", "name": "Parafusos Pequenos", "materials": [["Real Sujo", 300], ["Barra de Ferro", 3]]},
+    {"id": "sucata", "name": "Sucata de Metal (lote de 10)", "materials": [["Minério de Bauxita", 2], ["Calcopirita", 2], ["Barra de Ferro", 1]]},
+    {"id": "mola", "name": "Mola de Metal", "materials": [["Alumínio", 15], ["Barra de Ferro", 6]]},
+    {"id": "explosivos", "name": "Explosivos", "materials": [["Vidro", 35], ["Frasco de Pólvora", 10], ["Plástico", 35], ["Fita Adesiva", 3], ["Lixo Eletrônico", 1]]},
+    {"id": "gazua", "name": "Gazua", "materials": [["Alumínio", 30], ["Cobre", 30], ["Chapa de Metal", 2]]},
 ]
 CALC_TYPES = ["CPF", "CNPJ", "Parceria", "Aliança"]
 
