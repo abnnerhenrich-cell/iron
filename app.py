@@ -845,7 +845,7 @@ def set_remember_cookie(response, token):
 @app.before_request
 def restore_persistent_login():
     # Não é necessário tocar no banco para arquivos estáticos.
-    if request.endpoint == "static":
+    if request.endpoint in {"static", "discord_action_interactions"}:
         return None
     restore_from_remember_cookie()
     return None
@@ -941,6 +941,7 @@ def restrict_manager_access():
         "web_manifest",
         "service_worker",
         "discord_webhook_events",
+        "discord_action_interactions",
         "privacy_policy",
         "terms_of_service",
     }
@@ -4648,3 +4649,73 @@ def discord_webhook_events():
         app.logger.exception("Discord: falha ao processar revogação de autorização")
         return "Temporary failure", 503
     return "", 204
+
+
+# Registro de ações: interações HTTP assinadas, sem processo gateway.
+ACTION_INPUT_CHANNEL = "1578120862307979274"
+ACTION_HISTORY_CHANNEL = "1556356617644155060"
+
+@app.route("/discord/interactions", methods=["POST"])
+def discord_action_interactions():
+    raw = request.get_data(cache=False)
+    timestamp = request.headers.get("X-Signature-Timestamp", "")
+    try:
+        key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(os.environ.get("DISCORD_PUBLIC_KEY", "")))
+        key.verify(bytes.fromhex(request.headers.get("X-Signature-Ed25519", "")), timestamp.encode() + raw)
+        if abs(time.time() - int(timestamp)) > 300:
+            return "Unauthorized", 401
+        p = json.loads(raw)
+    except (ValueError, InvalidSignature, TypeError):
+        return "Unauthorized", 401
+    if str(p.get("application_id")) != str(DISCORD_CLIENT_ID):
+        return "Unauthorized", 401
+    if p.get("type") == 1:
+        return {"type": 1}
+    def private(message):
+        return {"type": 4, "data": {"content": message, "flags": 64, "allowed_mentions": {"parse": []}}}
+    if str(p.get("guild_id")) != str(DISCORD_GUILD_ID) or str(p.get("channel_id") or (p.get("channel") or {}).get("id")) != ACTION_INPUT_CHANNEL:
+        return private("Use o canal de registro de ações.")
+    data = p.get("data") or {}
+    if p.get("type") == 3 and data.get("custom_id") == "veterani_action_open":
+        def field(cid, label, style=1, limit=300, value=None):
+            component = {"type": 4, "custom_id": cid, "style": style, "required": True, "max_length": limit}
+            if value is not None:
+                component["value"] = value
+            return {"type": 18, "label": label, "component": component}
+        return {"type": 9, "data": {"custom_id": "veterani_action_submit", "title": "Registrar ação", "components": [
+            field("action", "Ação"), field("date", "Data (DD/MM/AAAA)", limit=10, value=datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y")),
+            {"type": 18, "label": "Membros participantes", "component": {"type": 5, "custom_id": "members", "min_values": 1, "max_values": 25, "required": True}},
+            field("result", "Resultado", 2, 1000), field("gains", "Ganhos", 2, 1000)]}}
+    if p.get("type") != 5 or data.get("custom_id") != "veterani_action_submit":
+        return private("Interação não reconhecida.")
+    fields = {}
+    for row in data.get("components", []):
+        for component in ([row["component"]] if "component" in row else row.get("components", [])):
+            fields[component.get("custom_id")] = component.get("values", component.get("value", ""))
+    try:
+        day = datetime.strptime(fields["date"], "%d/%m/%Y").strftime("%d/%m/%Y")
+        members = list(dict.fromkeys(fields["members"]))
+        if not 1 <= len(members) <= 25 or not all(isinstance(x, str) and x.isdecimal() for x in members):
+            raise ValueError()
+        author = str(p["member"]["user"]["id"])
+        action, result, gains = (fields[k].strip() for k in ("action", "result", "gains"))
+        if not all((action, result, gains)) or not author.isdecimal():
+            raise ValueError()
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return private("Registro inválido. Abra o formulário novamente e confira os campos.")
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("CREATE TABLE IF NOT EXISTS discord_action_records (id BIGSERIAL PRIMARY KEY, interaction_id TEXT UNIQUE NOT NULL, message_id TEXT)")
+                cur.execute("INSERT INTO discord_action_records (interaction_id) VALUES (%s) ON CONFLICT (interaction_id) DO NOTHING RETURNING id", (str(p["id"]),))
+                record = cur.fetchone()
+                if not record:
+                    return private("Este registro já foi recebido.")
+                number = record["id"]
+                msg = discord_request("POST", f"/channels/{ACTION_HISTORY_CHANNEL}/messages", {"allowed_mentions": {"parse": []}, "nonce": str(p["id"]), "enforce_nonce": True, "embeds": [{"title": f"REGISTRO DE AÇÃO #{number:04d}", "color": 2392134, "fields": [{"name": n, "value": v} for n,v in [("Ação", action[:300]), ("Data", day), ("Membros", " ".join(f"<@{x}>" for x in members)), ("Resultado", result[:1000]), ("Ganhos", gains[:1000]), ("Registrado por", f"<@{author}>")]], "footer": {"text": "VETERANI • Histórico de ações"}}]})
+                cur.execute("UPDATE discord_action_records SET message_id=%s WHERE id=%s", (str(msg["id"]), number))
+            conn.commit()
+        return private(f"Registro #{number:04d} enviado ao histórico de ações.")
+    except Exception:
+        app.logger.exception("Discord: falha no registro de ação")
+        return private("Não foi possível confirmar o envio. Confira o histórico antes de tentar novamente.")
