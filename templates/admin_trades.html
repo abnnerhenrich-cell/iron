@@ -275,11 +275,12 @@
     const wanted = keepType ? (priceType.value || initialType) : '';
     priceType.innerHTML = '<option value="">Selecione o documento</option>';
 
-    Object.keys(prices).forEach(type => {
+    ['CPF','CNPJ','Parceria','Aliança'].forEach(type => {
       const option = document.createElement('option');
       option.value = type;
-      option.textContent = `${type} — ${moneyBR(prices[type])}`;
-      if (type === wanted) option.selected = true;
+      option.disabled = prices[type] == null;
+      option.textContent = option.disabled ? `${type} — Preço a definir` : `${type} — ${moneyBR(prices[type])}`;
+      if (type === wanted && !option.disabled) option.selected = true;
       priceType.appendChild(option);
     });
 

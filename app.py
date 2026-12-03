@@ -61,22 +61,7 @@ app.config.update(
 DATABASE_URL = os.environ.get("DATABASE_URL")
 ALLOWED_MIMES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 
-TRADE_PRODUCTS = {
-    "Colete": {
-        "CPF": 45000,
-        "CNPJ": 30000,
-        "Parceria": 25000,
-        "Aliança": 20000,
-    },
-    "Celular Hacker": {
-        "CNPJ": 95000,
-        "Aliança": 80000,
-    },
-    "Circuito Eletrônico": {
-        "CNPJ": 57000,
-        "Aliança": 38000,
-    },
-}
+TRADE_PRODUCTS = {'AK-103': {'CPF': 100000, 'CNPJ': 61000}, 'TAR-21': {'CPF': 130000, 'CNPJ': 85000}, 'QBZ-95': {'CPF': 160000, 'CNPJ': 110000}, 'M4A4': {'CPF': 200000, 'CNPJ': 140000}, 'M32': {'CPF': 360000, 'CNPJ': 240000}, 'TEC-9': {'CPF': 55000, 'CNPJ': 38000}, 'C4': {'CPF': 50000, 'CNPJ': 35000}}
 
 PERSONAL_GOAL_CATALOG = [
     {"key": "plastico", "title": "Plástico", "icon": "🧴", "image": "materials/plastico.webp", "unit": "un"},
@@ -3695,35 +3680,29 @@ def admin_export(kind):
     return send_file(BytesIO(data), mimetype='text/csv; charset=utf-8', as_attachment=True, download_name=f'veterani-{kind}-{date.today().isoformat()}.csv')
 
 CALC_PRODUCTS = [
-    {"id":"ak103","name":"AK-103","materials":[["Fios de Cobre",2],["Real Sujo",2000],["Peças de Arma Média",1],["Mola de Metal",2],["Tubo de Plástico",2],["Parafusos Pequenos",2],["Mecanismo de Gatilho",1]]},
-    {"id":"c4","name":"C4 Grande","materials":[["Real Sujo",500],["Explosivos",4]]},
-    {"id":"tar21","name":"Tar-21","materials":[["Receptor Inferior Usinado",1],["Fios de Cobre",3],["Real Sujo",3000],["Peças de Arma Pesada",1],["Receptor Inferior",1],["Mola de Metal",3],["Tubo de Plástico",3],["Parafusos Pequenos",3]]},
-    {"id": "m4a4", "name": "M4A4", "materials": [["Receptor Inferior Usinado", 1], ["Fios de Cobre", 8], ["Real Sujo", 10000], ["Peças de Arma Pesada", 1], ["Receptor Inferior", 1], ["Peças de Arma Média", 1], ["Tubo de Plástico", 8], ["Parafusos Pequenos", 8], ["Mecanismo de Gatilho", 1]]},
-    {"id": "qbz95", "name": "QBZ-95", "materials": [["Fios de Cobre", 5], ["Real Sujo", 5000], ["Peças de Arma Pesada", 1], ["Receptor Inferior", 1], ["Mola de Metal", 5], ["Tubo de Plástico", 5], ["Parafusos Pequenos", 5], ["Mecanismo de Gatilho", 1]]},
-    {"id": "tec9", "name": "Tec-9", "materials": [["Fios de Cobre", 1], ["Real Sujo", 3500], ["Peças de Arma Leve", 1], ["Mola de Metal", 1], ["Tubo de Plástico", 1], ["Parafusos Pequenos", 1], ["Mecanismo de Gatilho", 1], ["Talas de Madeira", 1]]},
-    {"id": "pecas_media", "name": "Peças de Arma Média", "materials": [["Alumínio", 30], ["Cobre", 30], ["Real Sujo", 1000], ["Vidro", 30], ["Borracha", 30], ["Corpo de Sub", 1], ["Peças de Armas", 1]]},
-    {"id": "pecas_leve", "name": "Peças de Arma Leve", "materials": [["Alumínio", 25], ["Cobre", 25], ["Real Sujo", 1000], ["Vidro", 25], ["Corpo de Pistola", 1], ["Borracha", 25], ["Peças de Armas", 2]]},
-    {"id": "pecas_armas", "name": "Peças de Armas", "materials": [["Real Sujo", 1000], ["Engrenagem", 1], ["Sucata de Metal", 175]]},
-    {"id": "corpo_sub", "name": "Corpo de Sub", "materials": [["Real Sujo", 500], ["Peças de Armas", 6]]},
-    {"id": "parafusos", "name": "Parafusos Pequenos", "materials": [["Real Sujo", 300], ["Barra de Ferro", 3]]},
-    {"id": "sucata", "name": "Sucata de Metal (lote de 10)", "materials": [["Minério de Bauxita", 2], ["Calcopirita", 2], ["Barra de Ferro", 1]]},
-    {"id": "mola", "name": "Mola de Metal", "materials": [["Alumínio", 15], ["Barra de Ferro", 6]]},
-    {"id": "explosivos", "name": "Explosivos", "materials": [["Vidro", 35], ["Frasco de Pólvora", 10], ["Plástico", 35], ["Fita Adesiva", 3], ["Lixo Eletrônico", 1]]},
-    {"id": "gazua", "name": "Gazua", "materials": [["Alumínio", 30], ["Cobre", 30], ["Chapa de Metal", 2]]},
-    {"id": "corpo_rifle", "name": "Corpo de Rifle", "materials": [["Real Sujo", 1000], ["Peças de Armas", 6]]},
-    {"id": "pecas_pesada", "name": "Peças de Arma Pesada", "materials": [["Alumínio", 75], ["Cobre", 75], ["Real Sujo", 1000], ["Plástico", 125], ["Corpo de Rifle", 1], ["Borracha", 125], ["Peças de Armas", 2]]},
+    {'id': 'ak103', 'name': 'AK-103', 'materials': [['Fios de Cobre', 2], ['Real Sujo', 2000], ['Peças de Arma Média', 1], ['Mola de Metal', 2], ['Tubo de Plástico', 2], ['Parafusos Pequenos', 2], ['Mecanismo de Gatilho', 1]]},
+    {'id': 'tar21', 'name': 'TAR-21', 'materials': [['Receptor Inferior Usinado', 1], ['Fios de Cobre', 3], ['Real Sujo', 3000], ['Peças de Arma Pesada', 1], ['Receptor Inferior', 1], ['Mola de Metal', 3], ['Tubo de Plástico', 3], ['Parafusos Pequenos', 3]]},
+    {'id': 'qbz95', 'name': 'QBZ-95', 'materials': [['Fios de Cobre', 5], ['Real Sujo', 5000], ['Peças de Arma Pesada', 1], ['Receptor Inferior', 1], ['Mola de Metal', 5], ['Tubo de Plástico', 5], ['Parafusos Pequenos', 5], ['Mecanismo de Gatilho', 1]]},
+    {'id': 'm4a4', 'name': 'M4A4', 'materials': [['Receptor Inferior Usinado', 1], ['Fios de Cobre', 8], ['Real Sujo', 10000], ['Peças de Arma Pesada', 1], ['Receptor Inferior', 1], ['Peças de Arma Média', 1], ['Tubo de Plástico', 8], ['Parafusos Pequenos', 8], ['Mecanismo de Gatilho', 1]]},
+    {'id': 'm32', 'name': 'M32', 'materials': [['Receptor Inferior Usinado', 1], ['Fios de Cobre', 12], ['Real Sujo', 15000], ['Peças de Arma Pesada', 3], ['Receptor Inferior', 1], ['Tubo de Plástico', 12], ['Parafusos Pequenos', 12], ['Mecanismo de Gatilho', 1]]},
+    {'id': 'tec9', 'name': 'TEC-9', 'materials': [['Fios de Cobre', 1], ['Real Sujo', 3500], ['Peças de Arma Leve', 1], ['Mola de Metal', 1], ['Tubo de Plástico', 1], ['Parafusos Pequenos', 1], ['Mecanismo de Gatilho', 1], ['Talas de Madeira', 1]]},
+    {'id': 'c4', 'name': 'C4', 'materials': [['Real Sujo', 500], ['Explosivos', 4]]},
+    {'id': 'pecas_media', 'name': 'Peças de Arma Média', 'materials': [['Alumínio', 30], ['Cobre', 30], ['Real Sujo', 1000], ['Vidro', 30], ['Borracha', 30], ['Corpo de Sub', 1], ['Peças de Armas', 1]]},
+    {'id': 'pecas_leve', 'name': 'Peças de Arma Leve', 'materials': [['Alumínio', 25], ['Cobre', 25], ['Real Sujo', 1000], ['Vidro', 25], ['Corpo de Pistola', 1], ['Borracha', 25], ['Peças de Armas', 2]]},
+    {'id': 'pecas_armas', 'name': 'Peças de Armas', 'materials': [['Real Sujo', 1000], ['Engrenagem', 1], ['Sucata de Metal', 175]]},
+    {'id': 'corpo_sub', 'name': 'Corpo de Sub', 'materials': [['Real Sujo', 500], ['Peças de Armas', 6]]},
+    {'id': 'parafusos', 'name': 'Parafusos Pequenos', 'materials': [['Real Sujo', 300], ['Barra de Ferro', 3]]},
+    {'id': 'sucata', 'name': 'Sucata de Metal (lote de 10)', 'materials': [['Minério de Bauxita', 2], ['Calcopirita', 2], ['Barra de Ferro', 1]]},
+    {'id': 'mola', 'name': 'Mola de Metal', 'materials': [['Alumínio', 15], ['Barra de Ferro', 6]]},
+    {'id': 'explosivos', 'name': 'Explosivos', 'materials': [['Vidro', 35], ['Frasco de Pólvora', 10], ['Plástico', 35], ['Fita Adesiva', 3], ['Lixo Eletrônico', 1]]},
+    {'id': 'gazua', 'name': 'Gazua', 'materials': [['Alumínio', 30], ['Cobre', 30], ['Chapa de Metal', 2]]},
+    {'id': 'corpo_rifle', 'name': 'Corpo de Rifle', 'materials': [['Real Sujo', 1000], ['Peças de Armas', 6]]},
+    {'id': 'pecas_pesada', 'name': 'Peças de Arma Pesada', 'materials': [['Alumínio', 75], ['Cobre', 75], ['Real Sujo', 1000], ['Plástico', 125], ['Corpo de Rifle', 1], ['Borracha', 125], ['Peças de Armas', 2]]},
 ]
 CALC_TYPES = ["CPF", "CNPJ", "Parceria", "Aliança"]
 
 def render_calculator_app():
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("CREATE TABLE IF NOT EXISTS calculator_prices (product TEXT NOT NULL, category TEXT NOT NULL, price NUMERIC(16,2) NOT NULL CHECK(price >= 0), PRIMARY KEY(product, category))")
-            cur.execute("SELECT product, category, price FROM calculator_prices")
-            prices = {p["id"]: {} for p in CALC_PRODUCTS}
-            for row in cur.fetchall():
-                if row["product"] in prices:
-                    prices[row["product"]][row["category"]] = float(row["price"])
+    prices = {p["id"]: TRADE_PRODUCTS.get(p["name"], {}) for p in CALC_PRODUCTS}
     return render_template("admin_calculator_app.html", products=CALC_PRODUCTS, categories=CALC_TYPES, prices=prices, can_edit=get_current_user()["role"] == "admin")
 
 @app.post("/admin/calculadora/precos")
