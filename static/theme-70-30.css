@@ -16,3 +16,17 @@ th,thead,thead tr{background:#0d1a10!important;border-color:#21462a!important}
 tbody tr:hover{background:#0e1d12!important}
 .progress-orb{border-color:#21462a!important}
 /* Vermelho permanece apenas em alertas, exclusão e saldo negativo. */
+
+/* Stable form focus: avoid animated repaint while typing. */
+body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+body textarea, body select {
+  animation: none !important;
+  transition: none !important;
+}
+body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):focus,
+body textarea:focus, body select:focus {
+  border-color: #238d42 !important;
+  box-shadow: none !important;
+  outline: 2px solid #238d42 !important;
+  outline-offset: 1px !important;
+}
