@@ -2,6 +2,6 @@ REGISTRO DE AÇÕES — VETERANI
 1. Publique o ZIP na Vercel. Preserve DISCORD_BOT_TOKEN e DISCORD_PUBLIC_KEY (Public Key do Developer Portal).
 2. Discord Developer Portal > General Information > Interactions Endpoint URL: https://veterani.vercel.app/discord/interactions. Salve. Não altere o endpoint Webhooks existente.
 3. No Discord, configure o canal 1578120862307979274 para negar Enviar mensagens aos membros, mantendo Ver canal e Ler histórico. O bot precisa Ver canal, Ler histórico, Enviar mensagens e Inserir links nos dois canais. Administradores podem ignorar restrições do canal.
-4. Execute localmente configurar_painel_acoes.py com DISCORD_BOT_TOKEN definido no ambiente (não coloque token no arquivo nem no GitHub). O script cria ou atualiza o painel encontrado nas últimas 100 mensagens. Fixe o painel manualmente.
+4. Entre como administrador em https://veterani.vercel.app/admin/ativar-comando-acoes e clique Ativar comando. No Discord, execute /configurar-acoes no canal de registro. O comando atualiza painel encontrado nas últimas 100 mensagens. Fixe o painel manualmente.
 5. Teste o botão, seleção de membros e envio ao canal 1556356617644155060. Menções clicáveis sem notificação em massa. Confirmação privada.
 A tabela discord_action_records é criada automaticamente no primeiro registro; a sequência pode ter lacunas em falhas. O envio HTTP precisa responder dentro do limite de 3 segundos do Discord; teste em produção, especialmente em cold start. Não foi testado com credenciais reais.

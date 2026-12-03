@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}Ativar comando Discord{% endblock %}
+{% block content %}
+<section class="panel"><h1>Ativar comando Discord</h1><p>Cadastre /configurar-acoes uma única vez. Depois utilize o comando no canal de registro de ações.</p><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn primary" type="submit">Ativar comando</button></form></section>
+{% endblock %}

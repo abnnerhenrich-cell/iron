@@ -4676,6 +4676,21 @@ def discord_action_interactions():
     if str(p.get("guild_id")) != str(DISCORD_GUILD_ID) or str(p.get("channel_id") or (p.get("channel") or {}).get("id")) != ACTION_INPUT_CHANNEL:
         return private("Use o canal de registro de ações.")
     data = p.get("data") or {}
+    if p.get("type") == 2 and data.get("name") == "configurar-acoes":
+        if not (int((p.get("member") or {}).get("permissions", "0")) & 8):
+            return private("Somente administradores podem configurar o painel.")
+        panel = {"embeds": [{"title": "CENTRAL DE REGISTRO DE AÇÕES", "description": "Clique abaixo para registrar uma nova ação.", "color": 2392134}], "components": [{"type": 1, "components": [{"type": 2, "style": 3, "label": "Registrar ação", "custom_id": "veterani_action_open"}]}], "allowed_mentions": {"parse": []}}
+        try:
+            path = f"/channels/{ACTION_INPUT_CHANNEL}/messages"
+            messages = discord_request("GET", path + "?limit=100")
+            existing = next((m for m in messages if str(m.get("author", {}).get("id")) == str(DISCORD_CLIENT_ID) and any(c.get("custom_id") == "veterani_action_open" for row in m.get("components", []) for c in row.get("components", []))), None)
+            if existing:
+                discord_request("PATCH", path + "/" + existing["id"], panel)
+                return private("Painel atualizado.")
+            return {"type": 4, "data": panel}
+        except Exception:
+            app.logger.exception("Discord: falha ao configurar painel")
+            return private("Não foi possível configurar o painel. Confira as permissões do bot.")
     if p.get("type") == 3 and data.get("custom_id") == "veterani_action_open":
         def field(cid, label, style=1, limit=300, value=None):
             component = {"type": 4, "custom_id": cid, "style": style, "required": True, "max_length": limit}
@@ -4719,3 +4734,20 @@ def discord_action_interactions():
     except Exception:
         app.logger.exception("Discord: falha no registro de ação")
         return private("Não foi possível confirmar o envio. Confira o histórico antes de tentar novamente.")
+
+
+@app.route("/admin/ativar-comando-acoes", methods=["GET", "POST"])
+@admin_required
+def admin_activate_action_command():
+    if request.method == "POST":
+        if not session.get("_csrf"):
+            abort(400)
+        validate_csrf()
+        try:
+            discord_request("POST", f"/applications/{DISCORD_CLIENT_ID}/guilds/{DISCORD_GUILD_ID}/commands", {"name": "configurar-acoes", "description": "Publicar ou atualizar o painel de registro de ações", "type": 1, "default_member_permissions": "8"})
+            flash("Comando cadastrado. Use /configurar-acoes no canal de registro.", "success")
+        except Exception:
+            app.logger.exception("Discord: falha ao cadastrar comando")
+            flash("Não foi possível cadastrar o comando. Confira o token e as permissões da aplicação.", "danger")
+        return redirect(url_for("admin_activate_action_command"))
+    return render_template("activate_action_command.html")
