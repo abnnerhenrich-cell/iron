@@ -4679,7 +4679,7 @@ def discord_action_interactions():
     if p.get("type") == 2 and data.get("name") == "configurar-acoes":
         if not (int((p.get("member") or {}).get("permissions", "0")) & 8):
             return private("Somente administradores podem configurar o painel.")
-        panel = {"embeds": [{"title": "CENTRAL DE REGISTRO DE AÇÕES", "description": "Clique abaixo para registrar uma nova ação.", "color": 2392134}], "components": [{"type": 1, "components": [{"type": 2, "style": 3, "label": "Registrar ação", "custom_id": "veterani_action_open"}]}], "allowed_mentions": {"parse": []}}
+        panel = {"embeds": [{'author': {'name': 'VETERANI • Central operacional', 'icon_url': 'https://veterani.vercel.app/static/veterani-logo.png'}, 'title': 'VETERANI | REGISTRO DE AÇÕES', 'description': 'Utilize nossa central para documentar as ações realizadas no jogo.\n\n━━━━━━━━━━━━━━━━━━━━\n📋 **Registro operacional**\n👥 Identificação dos participantes\n🗃️ Arquivamento automático\n━━━━━━━━━━━━━━━━━━━━', 'color': 2392134, 'thumbnail': {'url': 'https://veterani.vercel.app/static/veterani-logo.png'}, 'footer': {'text': 'VETERANI • Central de operações'}}], "components": [{"type": 1, "components": [{"type": 2, "style": 3, "label": "Registrar nova ação", "emoji": {"name": "📋"}, "custom_id": "veterani_action_open"}]}], "allowed_mentions": {"parse": []}}
         try:
             path = f"/channels/{ACTION_INPUT_CHANNEL}/messages"
             messages = discord_request("GET", path + "?limit=100")
@@ -4727,7 +4727,7 @@ def discord_action_interactions():
                 if not record:
                     return private("Este registro já foi recebido.")
                 number = record["id"]
-                msg = discord_request("POST", f"/channels/{ACTION_HISTORY_CHANNEL}/messages", {"allowed_mentions": {"parse": []}, "nonce": str(p["id"]), "enforce_nonce": True, "embeds": [{"title": f"REGISTRO DE AÇÃO #{number:04d}", "color": 2392134, "fields": [{"name": n, "value": v} for n,v in [("Ação", action[:300]), ("Data", day), ("Membros", " ".join(f"<@{x}>" for x in members)), ("Resultado", result[:1000]), ("Ganhos", gains[:1000]), ("Registrado por", f"<@{author}>")]], "footer": {"text": "VETERANI • Histórico de ações"}}]})
+                msg = discord_request("POST", f"/channels/{ACTION_HISTORY_CHANNEL}/messages", {"allowed_mentions": {"parse": []}, "nonce": str(p["id"]), "enforce_nonce": True, "embeds": [{"author": {"name": "VETERANI • Relatório operacional", "icon_url": "https://veterani.vercel.app/static/veterani-logo.png"}, "title": f"REGISTRO #{number:04d}", "color": 2392134, "thumbnail": {"url": "https://veterani.vercel.app/static/veterani-logo.png"}, "fields": [{"name": "🎯 AÇÃO", "value": action[:300]}, {"name": "📅 DATA", "value": day}, {"name": "━━━━━━━━━━━━━━━━━━━━", "value": "\u200b"}, {"name": f"👥 MEMBROS PARTICIPANTES — {len(members):02d}", "value": "\n".join(f"• <@{x}>" for x in members)}, {"name": "━━━━━━━━━━━━━━━━━━━━", "value": "\u200b"}, {"name": "🏁 RESULTADO", "value": result[:1000]}, {"name": "🏆 GANHOS", "value": gains[:1000]}, {"name": "━━━━━━━━━━━━━━━━━━━━", "value": "\u200b"}, {"name": "REGISTRADO POR", "value": f"<@{author}>"}], "footer": {"text": "VETERANI • Histórico de operações | " + datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")}}]})
                 cur.execute("UPDATE discord_action_records SET message_id=%s WHERE id=%s", (str(msg["id"]), number))
             conn.commit()
         return private(f"Registro #{number:04d} enviado ao histórico de ações.")

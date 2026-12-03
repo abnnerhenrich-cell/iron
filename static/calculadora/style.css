@@ -148,3 +148,30 @@ input:focus,textarea:focus,select:focus{border-color:#006414!important;box-shado
 .brand-logo{filter:drop-shadow(0 0 14px rgba(0,100,20,.28))!important}
 a:hover{color:#3aa558}
 ::-webkit-scrollbar-thumb{background:#285e39}
+
+/* Calculator readability: scoped, high contrast, no animated input effects. */
+.app .produto {background:#102a19; border-color:#345c40; color:#f8fff9; backdrop-filter:none;}
+.app .produto::after {display:none;}
+.app .card-header h2 {color:#ffffff;font-size:25px;font-weight:800;line-height:1.25;}
+.app .card-kicker,.app .eyebrow {color:#a6f3b7;font-size:12px;letter-spacing:.09em;}
+.app .card-index {color:#a2bda9;font-size:22px;}
+.app .field-group label,.app .field-label {color:#f0f8f1;font-size:13px;letter-spacing:.04em;}
+.app .resource {background:#0b2012;border-color:#385b40;padding:12px;}
+.app .resource span {color:#edf7ef;font-size:13px;line-height:1.35;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;text-transform:none;}
+.app .resource strong {color:#fff;font-size:19px;font-weight:800;line-height:1.4;white-space:normal;overflow-wrap:anywhere;}
+.app .segmented button {background:#081b0e;color:#f0f8f1;font-size:13px;border-color:#47654e;min-height:44px;}
+.app .segmented button.ativo {background:#176b34;color:#fff;border-color:#9af0ae;box-shadow:none;}
+.app .segmented button:disabled {opacity:1!important;color:#b8c9bc;background:#23372a;border-color:#46584a;cursor:not-allowed;}
+.app .segmented button:disabled:hover {transform:none;}
+.app .stepper {border-color:#47654e;}
+.app .stepper-btn {color:#f0f8f1;font-size:24px;}
+.app .quantidade {color:#fff;font-size:20px;transition:none!important;animation:none!important;}
+.app .quantidade:focus {box-shadow:none!important;outline:2px solid #a6f3b7;outline-offset:-2px;}
+.app .price-line,.app .unit-price {color:#f0f8f1;font-size:14px;border-color:#47654e;flex-wrap:wrap;}
+.app .price-line strong,.app .unit-price strong {color:#b8ffca;font-size:22px;overflow-wrap:anywhere;}
+.app .summary {background:#102a19;border-color:#47654e;}
+.app .summary-label,.app .hero p {color:#e1eee4;font-size:13px;}
+.app .summary strong,.app h1 span {color:#b8ffca;}
+.app footer,.app footer span {color:#c6d8ca;font-size:12px;}
+@media(max-width:480px){.app .segmented button{font-size:12px;padding-inline:3px;}.app .card-header h2{font-size:23px;}.app .resource span{font-size:12px;}.app .price-line strong{font-size:20px;}}
+@media(max-width:350px){.app .segmented{grid-template-columns:repeat(2,minmax(0,1fr));}}

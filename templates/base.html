@@ -40,20 +40,20 @@
         <a class="{{ 'active' if request.endpoint in ['admin_members','admin_member_detail','admin_member_goals','admin_member_history'] }}" href="{{ url_for('admin_members') }}"><span class="nav-ico">◉</span><span>Membros</span></a>
         <a class="{{ 'active' if request.endpoint=='admin_registrations' }}" href="{{ url_for('admin_registrations') }}"><span class="nav-ico">＋</span><span>Cadastros</span></a>
         <a class="{{ 'active' if request.endpoint in ['admin_cycles','admin_cycle_detail'] }}" href="{{ url_for('admin_cycles') }}"><span class="nav-ico">◇</span><span>Metas</span></a>
-        <a class="{{ 'active' if request.endpoint in ['admin_submissions','admin_revoke_ai','admin_review'] }}" href="{{ url_for('admin_submissions', status='approved') }}"><span class="nav-ico">✓</span><span>Entregas da IA</span></a>
-        <a class="{{ 'active' if request.endpoint in ['investigative_home','investigative_folder'] }}" href="{{ url_for('investigative_home') }}"><span class="nav-ico">▣</span><span>Investigativa</span></a>
-        <a class="{{ 'active' if request.endpoint in ['admin_calculator','admin_calculator_app'] }}" href="{{ url_for('admin_calculator') }}"><span class="nav-ico">⌗</span><span>Calculadora</span></a>
-        <a class="{{ 'active' if request.endpoint=='admin_permissions' }}" href="{{ url_for('admin_permissions') }}"><span class="nav-ico">⌘</span><span>Permissões</span></a>
-        <a class="{{ 'active' if request.endpoint in ['finance_dashboard','finance_receipt','finance_void'] }}" href="{{ url_for('finance_dashboard') }}"><span class="nav-ico">▤</span><span>Financeiro</span></a>
         <a class="{{ 'active' if request.endpoint in ['admin_trades','admin_trade_save','admin_trade_delete','admin_trade_mark_delivered'] }}" href="{{ url_for('admin_trades') }}"><span class="nav-ico">↕</span><span>Compras & Vendas</span></a>
+        <a class="{{ 'active' if request.endpoint in ['admin_calculator','admin_calculator_app'] }}" href="{{ url_for('admin_calculator') }}"><span class="nav-ico">⌗</span><span>Calculadora</span></a>
+        <a class="{{ 'active' if request.endpoint in ['investigative_home','investigative_folder'] }}" href="{{ url_for('investigative_home') }}"><span class="nav-ico">▣</span><span>Investigativa</span></a>
+        <a class="{{ 'active' if request.endpoint in ['finance_dashboard','finance_receipt','finance_void'] }}" href="{{ url_for('finance_dashboard') }}"><span class="nav-ico">▤</span><span>Financeiro</span></a>
+        <a class="{{ 'active' if request.endpoint in ['admin_submissions','admin_revoke_ai','admin_review'] }}" href="{{ url_for('admin_submissions', status='approved') }}"><span class="nav-ico">✓</span><span>Entregas da IA</span></a>
+        <a class="{{ 'active' if request.endpoint=='admin_permissions' }}" href="{{ url_for('admin_permissions') }}"><span class="nav-ico">⌘</span><span>Permissões</span></a>
         <a class="{{ 'active' if request.endpoint=='admin_audit' }}" href="{{ url_for('admin_audit') }}"><span class="nav-ico">◷</span><span>Auditoria</span></a>
       {% elif current_user['role']=='manager' and not member_mode %}
       <a class="{{ 'active' if request.endpoint=='admin_dashboard' }}" href="{{ url_for('admin_dashboard') }}"><span class="nav-ico">⌂</span><span>Início</span></a>
         <a class="{{ 'active' if request.endpoint=='admin_registrations' }}" href="{{ url_for('admin_registrations') }}"><span class="nav-ico">＋</span><span>Cadastros</span></a>
-        <a class="{{ 'active' if request.endpoint in ['investigative_home','investigative_folder'] }}" href="{{ url_for('investigative_home') }}"><span class="nav-ico">▣</span><span>Investigativa</span></a>
-        <a class="{{ 'active' if request.endpoint in ['admin_calculator','admin_calculator_app'] }}" href="{{ url_for('admin_calculator') }}"><span class="nav-ico">⌗</span><span>Calculadora</span></a>
-        <a class="{{ 'active' if request.endpoint in ['finance_dashboard','finance_receipt','finance_void'] }}" href="{{ url_for('finance_dashboard') }}"><span class="nav-ico">▤</span><span>Financeiro</span></a>
         <a class="{{ 'active' if request.endpoint in ['admin_trades','admin_trade_save','admin_trade_delete','admin_trade_mark_delivered'] }}" href="{{ url_for('admin_trades') }}"><span class="nav-ico">↕</span><span>Compras & Vendas</span></a>
+        <a class="{{ 'active' if request.endpoint in ['admin_calculator','admin_calculator_app'] }}" href="{{ url_for('admin_calculator') }}"><span class="nav-ico">⌗</span><span>Calculadora</span></a>
+        <a class="{{ 'active' if request.endpoint in ['investigative_home','investigative_folder'] }}" href="{{ url_for('investigative_home') }}"><span class="nav-ico">▣</span><span>Investigativa</span></a>
+        <a class="{{ 'active' if request.endpoint in ['finance_dashboard','finance_receipt','finance_void'] }}" href="{{ url_for('finance_dashboard') }}"><span class="nav-ico">▤</span><span>Financeiro</span></a>
       {% else %}
         <a class="{{ 'active' if request.endpoint=='dashboard' }}" href="{{ url_for('dashboard') }}"><span class="nav-ico">⌂</span><span>Meu progresso</span></a>
         <a class="{{ 'active' if request.endpoint=='submit' }}" href="{{ url_for('submit') }}"><span class="nav-ico">＋</span><span>Nova entrega</span></a>
@@ -134,20 +134,23 @@
   {% if current_user %}
   <nav class="bottom-nav" aria-label="Navegação principal">
     {% if current_user['role']=='admin' and not member_mode %}
-      <a class="{{ 'active' if request.endpoint=='admin_dashboard' }}" href="{{ url_for('admin_dashboard') }}"><b>⌂</b><span>Início</span></a>
+      <a class="{{ 'active' if request.endpoint=='admin_dashboard' }}" href="{{ url_for('admin_dashboard') }}"><b>⌂</b><span>Visão geral</span></a>
       <a class="{{ 'active' if request.endpoint in ['admin_members','admin_member_detail','admin_member_goals','admin_member_history'] }}" href="{{ url_for('admin_members') }}"><b>◉</b><span>Membros</span></a>
       <a class="{{ 'active' if request.endpoint=='admin_registrations' }}" href="{{ url_for('admin_registrations') }}"><b>＋</b><span>Cadastros</span></a>
       <a class="{{ 'active' if request.endpoint in ['admin_cycles','admin_cycle_detail'] }}" href="{{ url_for('admin_cycles') }}"><b>◇</b><span>Metas</span></a>
+      <a class="{{ 'active' if request.endpoint in ['admin_trades','admin_trade_save','admin_trade_delete','admin_trade_mark_delivered'] }}" href="{{ url_for('admin_trades') }}"><b>↕</b><span>Compras & Vendas</span></a>
+        <a class="{{ 'active' if request.endpoint in ['admin_calculator','admin_calculator_app'] }}" href="{{ url_for('admin_calculator') }}"><b>⌗</b><span>Calculadora</span></a>
       <a class="{{ 'active' if request.endpoint in ['investigative_home','investigative_folder'] }}" href="{{ url_for('investigative_home') }}"><b>▣</b><span>Investigativa</span></a>
-      <a class="{{ 'active' if request.endpoint in ['admin_trades','admin_trade_save','admin_trade_delete','admin_trade_mark_delivered'] }}" href="{{ url_for('admin_trades') }}"><b>↕</b><span>Negócios</span></a>
       <a class="{{ 'active' if request.endpoint in ['finance_dashboard','finance_receipt','finance_void'] }}" href="{{ url_for('finance_dashboard') }}"><b>▤</b><span>Financeiro</span></a>
+        <a class="{{ 'active' if request.endpoint in ['admin_submissions','admin_revoke_ai','admin_review'] }}" href="{{ url_for('admin_submissions', status='approved') }}"><b>✓</b><span>Entregas da IA</span></a>
       <a class="{{ 'active' if request.endpoint=='admin_permissions' }}" href="{{ url_for('admin_permissions') }}"><b>⌘</b><span>Permissões</span></a>
+        <a class="{{ 'active' if request.endpoint=='admin_audit' }}" href="{{ url_for('admin_audit') }}"><b>◷</b><span>Auditoria</span></a>
     {% elif current_user['role']=='manager' and not member_mode %}
       <a class="{{ 'active' if request.endpoint=='admin_dashboard' }}" href="{{ url_for('admin_dashboard') }}"><b>⌂</b><span>Início</span></a>
       <a class="{{ 'active' if request.endpoint=='admin_registrations' }}" href="{{ url_for('admin_registrations') }}"><b>＋</b><span>Cadastros</span></a>
-      <a class="{{ 'active' if request.endpoint in ['investigative_home','investigative_folder'] }}" href="{{ url_for('investigative_home') }}"><b>▣</b><span>Investigativa</span></a>
-      <a class="{{ 'active' if request.endpoint in ['admin_calculator','admin_calculator_app'] }}" href="{{ url_for('admin_calculator') }}"><b>⌗</b><span>Calcular</span></a>
       <a class="{{ 'active' if request.endpoint in ['admin_trades','admin_trade_save','admin_trade_delete','admin_trade_mark_delivered'] }}" href="{{ url_for('admin_trades') }}"><b>↕</b><span>Negócios</span></a>
+      <a class="{{ 'active' if request.endpoint in ['admin_calculator','admin_calculator_app'] }}" href="{{ url_for('admin_calculator') }}"><b>⌗</b><span>Calcular</span></a>
+      <a class="{{ 'active' if request.endpoint in ['investigative_home','investigative_folder'] }}" href="{{ url_for('investigative_home') }}"><b>▣</b><span>Investigativa</span></a>
       <a class="{{ 'active' if request.endpoint in ['finance_dashboard','finance_receipt','finance_void'] }}" href="{{ url_for('finance_dashboard') }}"><b>▤</b><span>Financeiro</span></a>
     {% else %}
       <a class="{{ 'active' if request.endpoint=='dashboard' }}" href="{{ url_for('dashboard') }}"><b>⌂</b><span>Início</span></a>
