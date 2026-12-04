@@ -3937,8 +3937,8 @@ def admin_trade_save():
 
         unit_price = float(product_prices[price_type])
         markup_percent = parse_trade_number(request.form.get("markup_percent"))
-        if markup_percent not in {0, 15, 20, 30}:
-            flash("Selecione um acréscimo válido: 0%, 15%, 20% ou 30%.", "danger")
+        if markup_percent not in {0, 20, 25, 30}:
+            flash("Selecione um acréscimo válido: 0%, 20%, 25% ou 30%.", "danger")
             return redirect(url_for("admin_trades", view=record_type, edit=record_id) if record_id else url_for("admin_trades", view=record_type))
         total = unit_price * quantity * (1 + markup_percent / 100.0)
     else:
