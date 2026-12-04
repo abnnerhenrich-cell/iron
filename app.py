@@ -3699,6 +3699,12 @@ CALC_PRODUCTS = [
     {'id': 'gazua', 'name': 'Gazua', 'materials': [['Alumínio', 30], ['Cobre', 30], ['Chapa de Metal', 2]]},
     {'id': 'corpo_rifle', 'name': 'Corpo de Rifle', 'materials': [['Real Sujo', 1000], ['Peças de Armas', 6]]},
     {'id': 'pecas_pesada', 'name': 'Peças de Arma Pesada', 'materials': [['Alumínio', 75], ['Cobre', 75], ['Real Sujo', 1000], ['Plástico', 125], ['Corpo de Rifle', 1], ['Borracha', 125], ['Peças de Armas', 2]]},
+    {'id': 'corpo_pistola', 'name': 'Corpo de Pistola', 'materials': [['Real Sujo', 500], ['Peças de Armas', 3]]},
+    {'id': 'mecanismo_gatilho', 'name': 'Mecanismo de Gatilho', 'materials': [['Alumínio', 140], ['Cobre', 150], ['Real Sujo', 625], ['Sucata de Metal', 20]]},
+    {'id': 'receptor_inferior', 'name': 'Receptor Inferior', 'materials': [['Alumínio', 140], ['Cobre', 150], ['Real Sujo', 625], ['Sucata de Metal', 20]]},
+    {'id': 'receptor_inferior_usinado', 'name': 'Receptor Inferior Usinado', 'materials': [['Alumínio', 140], ['Cobre', 150], ['Real Sujo', 625], ['Sucata de Metal', 20]]},
+    {'id': 'fios_cobre', 'name': 'Fios de Cobre', 'materials': [['Cobre', 10], ['Real Sujo', 300]]},
+    {'id': 'talas_madeira', 'name': 'Talas de Madeira', 'materials': [['Alumínio', 140], ['Cobre', 150], ['Real Sujo', 625], ['Sucata de Metal', 20]]},
 ]
 CALC_TYPES = ["CPF", "CNPJ", "Parceria", "Aliança"]
 
