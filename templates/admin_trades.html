@@ -1,26 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Compras & Vendas · Veterani{% endblock %}
+{% block title %}{{ "Vendas" if sales_only else "Compras & Vendas" }} · Veterani{% endblock %}
 {% block content %}
 <section class="hero trade-hero">
   <div>
     <span class="eyebrow">CONTROLE FINANCEIRO</span>
-    <h1>Compras & Vendas</h1>
+    <h1>{{ "Vendas" if sales_only else "Compras & Vendas" }}</h1>
     <p>Registre movimentações, acompanhe entregas e consulte o histórico em um só lugar.</p>
   </div>
 </section>
 
 <nav class="trade-tabs">
-  <a class="{{ 'active' if view=='overview' }}" href="{{ url_for('admin_trades', view='overview') }}">Visão geral</a>
+{% if not sales_only %}  <a class="{{ 'active' if view=='overview' }}" href="{{ url_for('admin_trades', view='overview') }}">Visão geral</a>{% endif %}
   <a class="{{ 'active' if view=='sale' }}" href="{{ url_for('admin_trades', view='sale') }}">＋ Nova venda</a>
-  <a class="{{ 'active' if view=='purchase' }}" href="{{ url_for('admin_trades', view='purchase') }}">＋ Nova compra</a>
+{% if not sales_only %}  <a class="{{ 'active' if view=='purchase' }}" href="{{ url_for('admin_trades', view='purchase') }}">＋ Nova compra</a>{% endif %}
   <a class="{{ 'active' if view=='history' }}" href="{{ url_for('admin_trades', view='history') }}">Histórico</a>
 </nav>
 
 <section class="trade-stats">
   <article><span>Vendas no mês</span><strong class="green">{{ money(stats['month_sales']) }}</strong><small>entradas registradas</small></article>
-  <article><span>Compras no mês</span><strong class="red">{{ money(stats['month_purchases']) }}</strong><small>saídas registradas</small></article>
-  <article><span>Saldo do mês</span><strong class="{{ 'green' if stats['month_balance'] >= 0 else 'red' }}">{{ money(stats['month_balance']) }}</strong><small>vendas − compras</small></article>
-  <article><span>Entregas agendadas</span><strong class="yellow">{{ stats['scheduled_deliveries'] }}</strong><small>{{ stats['today_records'] }} registro(s) hoje</small></article>
+{% if not sales_only %}  <article><span>Compras no mês</span><strong class="red">{{ money(stats['month_purchases']) }}</strong><small>saídas registradas</small></article>{% endif %}
+{% if not sales_only %}  <article><span>Saldo do mês</span><strong class="{{ 'green' if stats['month_balance'] >= 0 else 'red' }}">{{ money(stats['month_balance']) }}</strong><small>vendas − compras</small></article>{% endif %}
+  <article><span>Entregas agendadas</span><strong class="yellow">{{ stats['scheduled_deliveries'] }}</strong><small>{% if not sales_only %}{{ stats['today_records'] }} registro(s) hoje{% endif %}</small></article>
 </section>
 
 {% if view == 'overview' %}
@@ -48,7 +48,7 @@
 
 <section class="trade-quick-grid">
   <a href="{{ url_for('admin_trades', view='sale') }}"><span>＋</span><strong>Registrar venda</strong><small>Adicionar uma nova venda</small></a>
-  <a href="{{ url_for('admin_trades', view='purchase') }}"><span>＋</span><strong>Registrar compra</strong><small>Adicionar uma nova compra</small></a>
+{% if not sales_only %}  <a href="{{ url_for('admin_trades', view='purchase') }}"><span>＋</span><strong>Registrar compra</strong><small>Adicionar uma nova compra</small></a>{% endif %}
   <a href="{{ url_for('admin_trades', view='history') }}"><span>⌕</span><strong>Consultar histórico</strong><small>Pesquisar, editar ou excluir</small></a>
 </section>
 {% endif %}
@@ -189,9 +189,9 @@
     <input type="hidden" name="view" value="history">
     <input type="search" name="q" value="{{ q }}" placeholder="Pesquisar nome, produto, documento, contato...">
     <select name="type">
-      <option value="all" {{ 'selected' if kind=='all' else '' }}>Todos</option>
+{% if not sales_only %}      <option value="all" {{ 'selected' if kind=='all' else '' }}>Todos</option>{% endif %}
       <option value="sale" {{ 'selected' if kind=='sale' else '' }}>Vendas</option>
-      <option value="purchase" {{ 'selected' if kind=='purchase' else '' }}>Compras</option>
+{% if not sales_only %}      <option value="purchase" {{ 'selected' if kind=='purchase' else '' }}>Compras</option>{% endif %}
     </select>
     <input type="date" name="from" value="{{ date_from }}" aria-label="Data inicial">
     <input type="date" name="to" value="{{ date_to }}" aria-label="Data final">

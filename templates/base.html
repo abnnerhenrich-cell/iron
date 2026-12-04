@@ -60,6 +60,10 @@
         <a class="{{ 'active' if request.endpoint=='history' }}" href="{{ url_for('history') }}"><span class="nav-ico">◔</span><span>Histórico</span></a>
         <a class="{{ 'active' if request.endpoint in ['notifications','notification_mark_read','notifications_mark_all_read'] }}" href="{{ url_for('notifications') }}"><span class="nav-ico">♢</span><span>Notificações</span>{% if unread_notifications %}<b class="notification-badge">{{ unread_notifications if unread_notifications < 100 else '99+' }}</b>{% endif %}</a>
         <a class="{{ 'active' if request.endpoint in ['calculator','calculator_app'] }}" href="{{ url_for('calculator') }}"><span class="nav-ico">⌗</span><span>Calculadora</span></a>
+{% if current_user['role']=='investigator' %}
+<a href="{{ url_for('investigative_home') }}"><span class="nav-ico">▣</span><span>Investigativa</span></a>
+<a href="{{ url_for('admin_trades', view='sale') }}"><span class="nav-ico">↕</span><span>Vendas</span></a>
+{% endif %}
       {% endif %}
     </nav>
 
@@ -84,7 +88,7 @@
     {% endif %}
     <div class="sidebar-user">
       <div class="sidebar-avatar">{{ current_user['name'][0]|upper }}</div>
-      <div><strong>{{ current_user['name'] }}</strong><small>{{ 'Hierarquia' if current_user['role']=='admin' else ('Gerente' if current_user['role']=='manager' else 'Membro') }}</small></div>
+      <div><strong>{{ current_user['name'] }}</strong><small>{{ 'Hierarquia' if current_user['role']=='admin' else ('Gerente' if current_user['role']=='manager' else ('Investigador' if current_user['role']=='investigator' else 'Membro')) }}</small></div>
       <a href="{{ url_for('logout') }}" title="Sair">↗</a>
     </div>
   </aside>
@@ -158,6 +162,10 @@
       <a class="{{ 'active' if request.endpoint=='history' }}" href="{{ url_for('history') }}"><b>◔</b><span>Histórico</span></a>
       <a class="{{ 'active' if request.endpoint in ['notifications','notification_mark_read','notifications_mark_all_read'] }}" href="{{ url_for('notifications') }}"><b class="bottom-notification-icon">♢{% if unread_notifications %}<i>{{ unread_notifications if unread_notifications < 100 else '99+' }}</i>{% endif %}</b><span>Avisos</span></a>
       <a class="{{ 'active' if request.endpoint in ['calculator','calculator_app'] }}" href="{{ url_for('calculator') }}"><b>⌗</b><span>Calcular</span></a>
+{% if current_user['role']=='investigator' %}
+<a href="{{ url_for('investigative_home') }}"><b>▣</b><span>Investigativa</span></a>
+<a href="{{ url_for('admin_trades', view='sale') }}"><b>↕</b><span>Vendas</span></a>
+{% endif %}
     {% endif %}
   </nav>
   {% endif %}

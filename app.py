@@ -108,7 +108,7 @@ def init_db():
                     name TEXT NOT NULL,
                     email TEXT NOT NULL UNIQUE,
                     password_hash TEXT NOT NULL,
-                    role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','manager','admin')),
+                    role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','manager','investigator','admin')),
                     active BOOLEAN NOT NULL DEFAULT TRUE,
                     approved BOOLEAN NOT NULL DEFAULT FALSE,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -244,7 +244,7 @@ def init_db():
             cur.execute("""
                 ALTER TABLE users
                 ADD CONSTRAINT users_role_check
-                CHECK(role IN ('user','manager','admin'))
+                CHECK(role IN ('user','manager','investigator','admin'))
             """)
             cur.execute("UPDATE users SET approved=TRUE WHERE role IN ('admin','manager')")
 
@@ -630,7 +630,7 @@ def send_push_to_all_members(title, message, link=None):
                 JOIN users u ON u.id=ps.user_id
                 WHERE u.active=TRUE
                   AND u.approved=TRUE
-                  AND u.role IN ('user','manager')
+                  AND u.role IN ('user','manager','investigator')
             """)
             subscriptions = cur.fetchall()
     return send_push_to_subscriptions(subscriptions, title, message, link)
@@ -694,7 +694,7 @@ def create_notification_for_all_members(cur, title, message, link=None, notifica
         FROM users u
         WHERE u.approved=TRUE
           AND u.active=TRUE
-          AND u.role IN ('user','manager')
+          AND u.role IN ('user','manager','investigator')
         ON CONFLICT (user_id, notification_key)
         WHERE notification_key IS NOT NULL
         DO NOTHING
@@ -921,6 +921,15 @@ def staff_required(fn):
         return fn(*args, **kwargs)
     return wrapper
 
+def investigator_access(fn):
+    @wraps(fn)
+    @login_required
+    def wrapper(*args, **kwargs):
+        if get_current_user()["role"] not in {"admin", "manager", "investigator"}:
+            abort(403)
+        return fn(*args, **kwargs)
+    return wrapper
+
 @app.before_request
 def restrict_manager_access():
     """Gerente enxerga somente o núcleo operacional autorizado.
@@ -1031,7 +1040,7 @@ def format_datetime(value):
 def inject_globals():
     user = get_current_user()
     unread_notifications = 0
-    if user and user["role"] in {"user", "manager"}:
+    if user and user["role"] in {"user", "manager", "investigator"}:
         unread_notifications = get_unread_notification_count(user["id"])
     return {
         "current_user": user,
@@ -1194,7 +1203,7 @@ def reset_password(token):
             cur.execute("""
                 SELECT id, email, active, approved
                 FROM users
-                WHERE id=%s AND LOWER(email)=%s AND role IN ('user','manager')
+                WHERE id=%s AND LOWER(email)=%s AND role IN ('user','manager','investigator')
             """, (user_id, token_email))
             user = cur.fetchone()
 
@@ -2114,7 +2123,7 @@ def admin_dashboard():
 
     with get_conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT COUNT(*) AS c FROM users WHERE role='user' AND approved=TRUE")
+            cur.execute("SELECT COUNT(*) AS c FROM users WHERE role IN ('user','investigator') AND approved=TRUE")
             users = cur.fetchone()["c"]
             cur.execute("SELECT COUNT(*) AS c FROM submissions WHERE status='pending'")
             pending = cur.fetchone()["c"]
@@ -3602,6 +3611,26 @@ def admin_user_remove_manager(user_id):
     return redirect(url_for("admin_permissions"))
 
 
+@app.post("/admin/users/<int:user_id>/make-investigator")
+@admin_required
+def admin_user_make_investigator(user_id):
+    validate_csrf()
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE users SET role='investigator' WHERE id=%s AND role<>'admin' AND approved=TRUE", (user_id,))
+        conn.commit()
+    return redirect(url_for("admin_permissions"))
+
+@app.post("/admin/users/<int:user_id>/remove-investigator")
+@admin_required
+def admin_user_remove_investigator(user_id):
+    validate_csrf()
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE users SET role='user' WHERE id=%s AND role='investigator'", (user_id,))
+        conn.commit()
+    return redirect(url_for("admin_permissions"))
+
 @app.post("/admin/users/<int:user_id>/remove-admin")
 @admin_required
 def admin_user_remove_admin(user_id):
@@ -3764,7 +3793,7 @@ def parse_trade_number(raw):
 
 
 @app.route("/admin/compras-vendas")
-@staff_required
+@investigator_access
 def admin_trades():
     view = (request.args.get("view") or "overview").lower()
     if view not in {"overview", "sale", "purchase", "history"}:
@@ -3777,6 +3806,13 @@ def admin_trades():
     date_from = (request.args.get("from") or "").strip()
     date_to = (request.args.get("to") or "").strip()
     edit_id = request.args.get("edit", type=int)
+    sales_only = get_current_user()["role"] == "investigator"
+    if sales_only:
+        if view == "purchase":
+            abort(403)
+        if view == "overview":
+            view = "sale"
+        kind = "sale"
 
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -3849,8 +3885,10 @@ def admin_trades():
 
             edit_record = None
             if edit_id:
-                cur.execute("SELECT * FROM trade_records WHERE id=%s", (edit_id,))
+                cur.execute("SELECT * FROM trade_records WHERE id=%s" + (" AND record_type='sale'" if sales_only else ""), (edit_id,))
                 edit_record = cur.fetchone()
+                if sales_only and not edit_record:
+                    abort(404)
 
     return render_template(
         "admin_trades.html",
@@ -3864,17 +3902,20 @@ def admin_trades():
         date_from=date_from,
         date_to=date_to,
         trade_products=TRADE_PRODUCTS,
+        sales_only=sales_only,
     )
 
 
 @app.post("/admin/compras-vendas/save")
-@staff_required
+@investigator_access
 def admin_trade_save():
     validate_csrf()
     admin = get_current_user()
 
     record_id = request.form.get("record_id", type=int)
     record_type = (request.form.get("record_type") or "").strip().lower()
+    if admin["role"] == "investigator" and record_type != "sale":
+        abort(403)
     if record_type not in {"sale", "purchase"}:
         abort(400)
 
@@ -3952,7 +3993,7 @@ def admin_trade_save():
                             delivery_status=%s, delivery_date=%s, notes=%s,
                             updated_at=NOW()
                         WHERE id=%s
-                    """, (
+                    """ + (" AND record_type='sale'" if admin["role"] == "investigator" else ""), (
                         record_type, seller, supplier, responsible, buyer,
                         contact, document_type, document, product, price_type, unit_price, markup_percent,
                         quantity, total, record_date, delivery_status, delivery_date,
@@ -3991,12 +4032,12 @@ def admin_trade_save():
 
 
 @app.post("/admin/compras-vendas/<int:record_id>/delete")
-@staff_required
+@investigator_access
 def admin_trade_delete(record_id):
     validate_csrf()
     with get_conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("DELETE FROM trade_records WHERE id=%s RETURNING record_type", (record_id,))
+            cur.execute("DELETE FROM trade_records WHERE id=%s" + (" AND record_type='sale'" if get_current_user()["role"] == "investigator" else "") + " RETURNING record_type", (record_id,))
             deleted = cur.fetchone()
         conn.commit()
     flash("Registro excluído." if deleted else "Registro já não existia.", "success")
@@ -4004,7 +4045,7 @@ def admin_trade_delete(record_id):
 
 
 @app.post("/admin/compras-vendas/<int:record_id>/delivered")
-@staff_required
+@investigator_access
 def admin_trade_mark_delivered(record_id):
     validate_csrf()
     with get_conn() as conn:
@@ -4040,7 +4081,7 @@ def _invest_image(upload):
 
 
 @app.route("/investigativa", methods=["GET", "POST"])
-@staff_required
+@investigator_access
 def investigative_home():
     if request.method == "POST":
         title = (request.form.get("title") or "").strip()[:140]
@@ -4069,7 +4110,7 @@ def investigative_home():
 
 
 @app.route("/investigativa/capa/<int:folder_id>")
-@staff_required
+@investigator_access
 def investigative_cover(folder_id):
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -4093,7 +4134,7 @@ INVEST_SECTIONS = (
 INVEST_DANGER_LEVELS = ("Baixo", "Médio", "Alto", "Crítico")
 
 @app.route("/investigativa/<int:folder_id>",methods=["GET","POST"])
-@staff_required
+@investigator_access
 def investigative_folder(folder_id):
     allowed = {code for code, _ in INVEST_SECTIONS}
     requested = request.form.get("section") if request.method == "POST" else request.args.get("section")
@@ -4154,7 +4195,7 @@ def investigative_folder(folder_id):
 
 
 @app.route("/investigativa/<int:folder_id>/informacao/<int:entry_id>/editar", methods=["POST"])
-@staff_required
+@investigator_access
 def investigative_edit_entry(folder_id, entry_id):
     section = request.form.get("section", "HIERARQUIA")
     if section not in {code for code, _ in INVEST_SECTIONS}:
@@ -4208,7 +4249,7 @@ def investigative_edit_entry(folder_id, entry_id):
 
 
 @app.route("/investigativa/<int:folder_id>/excluir", methods=["POST"])
-@staff_required
+@investigator_access
 def investigative_delete_folder(folder_id):
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -4220,7 +4261,7 @@ def investigative_delete_folder(folder_id):
 
 
 @app.route("/investigativa/<int:folder_id>/informacao/<int:entry_id>/excluir", methods=["POST"])
-@staff_required
+@investigator_access
 def investigative_delete_entry(folder_id, entry_id):
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -4232,7 +4273,7 @@ def investigative_delete_entry(folder_id, entry_id):
 
 
 @app.route("/investigativa/anexo/<int:attachment_id>")
-@staff_required
+@investigator_access
 def investigative_attachment(attachment_id):
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -4245,7 +4286,7 @@ def investigative_attachment(attachment_id):
 
 
 @app.route("/investigativa/imagem/<int:entry_id>")
-@staff_required
+@investigator_access
 def investigative_image(entry_id):
     with get_conn() as conn:
         with conn.cursor() as cur:

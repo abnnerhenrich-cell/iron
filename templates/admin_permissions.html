@@ -5,7 +5,7 @@
   <div>
     <span class="eyebrow">PERMISSÕES</span>
     <h1>Acessos administrativos</h1>
-    <p>Defina quem é Membro, Gerente ou Hierarquia. O Gerente possui acesso operacional restrito.</p>
+    <p>Defina quem é Membro, Investigador, Gerente ou Hierarquia. O Gerente possui acesso operacional restrito.</p>
   </div>
 </section>
 
@@ -20,7 +20,7 @@
         <td>{{ u['email'] }}</td>
         <td>
           <span class="status {{ 'approved' if u['role']=='admin' else ('manager' if u['role']=='manager' else 'pending') }}">
-            {{ 'HIERARQUIA' if u['role']=='admin' else ('GERENTE' if u['role']=='manager' else 'MEMBRO') }}
+            {{ 'HIERARQUIA' if u['role']=='admin' else ('GERENTE' if u['role']=='manager' else ('INVESTIGADOR' if u['role']=='investigator' else 'MEMBRO')) }}
           </span>
         </td>
         <td>{{ 'Ativo' if u['active'] else 'Bloqueado' }}</td>
@@ -45,6 +45,11 @@
             </div>
           {% else %}
             <div class="permission-actions">
+              {% if u['role']=='investigator' %}
+              <form method="post" action="{{ url_for('admin_user_remove_investigator', user_id=u['id']) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn danger">Tornar Membro</button></form>
+              {% else %}
+              <form method="post" action="{{ url_for('admin_user_make_investigator', user_id=u['id']) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn ghost">Tornar Investigador</button></form>
+              {% endif %}
               <form method="post" action="{{ url_for('admin_user_make_manager', user_id=u['id']) }}">
                 <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
                 <button class="btn ghost" type="submit">Tornar Gerente</button>
