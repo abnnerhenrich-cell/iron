@@ -61,7 +61,7 @@ app.config.update(
 DATABASE_URL = os.environ.get("DATABASE_URL")
 ALLOWED_MIMES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 
-TRADE_PRODUCTS = {'AK-103': {'CPF': 100000, 'CNPJ': 61000}, 'TAR-21': {'CPF': 130000, 'CNPJ': 85000}, 'QBZ-95': {'CPF': 160000, 'CNPJ': 110000}, 'M4A4': {'CPF': 200000, 'CNPJ': 140000}, 'M32': {'CPF': 360000, 'CNPJ': 290000}, 'TEC-9': {'CPF': 55000, 'CNPJ': 38000}, 'C4': {'CPF': 50000, 'CNPJ': 35000}}
+TRADE_PRODUCTS = {'AK-103': {'CPF': 100000, 'CNPJ': 61000}, 'TAR-21': {'CPF': 130000, 'CNPJ': 85000}, 'QBZ-95': {'CPF': 160000, 'CNPJ': 110000}, 'M4A4': {'CPF': 200000, 'CNPJ': 140000}, 'M32': {'CPF': 360000, 'CNPJ': 240000}, 'TEC-9': {'CPF': 55000, 'CNPJ': 38000}, 'C4': {'CPF': 50000, 'CNPJ': 35000}}
 
 PERSONAL_GOAL_CATALOG = [
     {"key": "plastico", "title": "Plástico", "icon": "🧴", "image": "materials/plastico.webp", "unit": "un"},
@@ -413,6 +413,9 @@ def init_db():
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS price_type TEXT")
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS unit_price NUMERIC(14,2)")
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS markup_percent NUMERIC(5,2) NOT NULL DEFAULT 0")
+            cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS discord_message_id TEXT")
+            cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS discord_channel_id TEXT")
+            cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS delivered_at DATE")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_trade_records_date ON trade_records(record_date DESC)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_trade_records_type ON trade_records(record_type)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_trade_records_delivery ON trade_records(delivery_status, delivery_date)")
@@ -3980,6 +3983,7 @@ def admin_trade_save():
         flash("Informe o fornecedor.", "danger")
         return redirect(url_for("admin_trades", view="purchase", edit=record_id) if record_id else url_for("admin_trades", view="purchase"))
 
+    new_record = not record_id
     with get_conn() as conn:
         try:
             with conn.cursor() as cur:
@@ -3991,13 +3995,14 @@ def admin_trade_save():
                             product=%s, price_type=%s, unit_price=%s, markup_percent=%s,
                             quantity=%s, total=%s, record_date=%s,
                             delivery_status=%s, delivery_date=%s, notes=%s,
+                            delivered_at=CASE WHEN %s='delivered' THEN COALESCE(delivered_at, (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) ELSE NULL END,
                             updated_at=NOW()
                         WHERE id=%s
                     """ + (" AND record_type='sale'" if admin["role"] == "investigator" else ""), (
                         record_type, seller, supplier, responsible, buyer,
                         contact, document_type, document, product, price_type, unit_price, markup_percent,
                         quantity, total, record_date, delivery_status, delivery_date,
-                        notes, record_id
+                        notes, delivery_status, record_id
                     ))
                     if cur.rowcount == 0:
                         conn.rollback()
@@ -4012,12 +4017,16 @@ def admin_trade_save():
                             delivery_date, notes, created_by
                         )
                         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        RETURNING id
                     """, (
                         record_type, seller, supplier, responsible, buyer,
                         contact, document_type, document, product, price_type,
                         unit_price, markup_percent, quantity, total, record_date, delivery_status,
                         delivery_date, notes, admin["id"]
                     ))
+                    record_id = cur.fetchone()["id"]
+                    if delivery_status == "delivered":
+                        cur.execute("UPDATE trade_records SET delivered_at=(NOW() AT TIME ZONE 'America/Sao_Paulo')::date WHERE id=%s", (record_id,))
             conn.commit()
         except Exception as exc:
             conn.rollback()
@@ -4025,8 +4034,9 @@ def admin_trade_save():
             flash(f"Não foi possível salvar o registro ({type(exc).__name__}).", "danger")
             return redirect(url_for("admin_trades", view=record_type))
 
-    if record_type == "sale" and not record_id:
-        discord_send_sale({"product": product, "quantity": quantity, "total": total, "seller": seller, "buyer": buyer, "responsible": responsible, "date": record_date, "markup_percent": markup_percent, "markup_amount": unit_price * quantity * markup_percent / 100.0})
+    if record_type == "sale":
+        if not discord_sync_sale(record_id, create=new_record):
+            flash("Venda salva, mas a mensagem do Discord não pôde ser sincronizada.", "warning")
     flash("Venda salva com sucesso." if record_type == "sale" else "Compra salva com sucesso.", "success")
     return redirect(url_for("admin_trades", view="history"))
 
@@ -4052,11 +4062,19 @@ def admin_trade_mark_delivered(record_id):
         with conn.cursor() as cur:
             cur.execute("""
                 UPDATE trade_records
-                SET delivery_status='delivered', delivery_date=NULL, updated_at=NOW()
+                SET delivery_status='delivered', delivery_date=NULL,
+                    delivered_at=COALESCE(delivered_at, (NOW() AT TIME ZONE 'America/Sao_Paulo')::date), updated_at=NOW()
                 WHERE id=%s AND record_type='sale'
+                RETURNING id
             """, (record_id,))
+            changed = cur.fetchone()
         conn.commit()
-    flash("Venda marcada como entregue.", "success")
+    if not changed:
+        flash("Venda não encontrada.", "warning")
+    else:
+        flash("Venda marcada como entregue.", "success")
+        if not discord_sync_sale(record_id):
+            flash("Entrega salva, mas a mensagem original do Discord não pôde ser atualizada.", "warning")
     return redirect(request.referrer or url_for("admin_trades", view="overview"))
 
 
@@ -4545,16 +4563,17 @@ def discord_send_member(user_id, message):
         app.logger.exception("Discord: falha de notificação ao membro %s", user_id)
 
 
-def discord_send_sale(sale):
-    """Publica novas vendas como embed bordô, no padrão dos painéis de metas."""
+def discord_send_sale(sale, message_id=None, channel_id=None):
+    """Publica novas vendas com a situação de entrega informada no sistema."""
     if not os.getenv("DISCORD_BOT_TOKEN"):
         return
     try:
+        scheduled = sale.get("delivery_status") == "scheduled"
         payload = {
             "allowed_mentions": {"parse": []},
             "embeds": [{
                 "title": "🛍️ NOVA VENDA REGISTRADA",
-                "color": 0x5E000E,
+                "color": 0xEAB308 if scheduled else 0x248046,
                 "fields": [
                     {"name": "📦 Produto", "value": str(sale.get("product") or "—")[:1024], "inline": True},
                     {"name": "🔢 Quantidade", "value": discord_number(sale.get("quantity")), "inline": True},
@@ -4564,13 +4583,43 @@ def discord_send_sale(sale):
                     {"name": "🤝 Comprador", "value": str(sale.get("buyer") or "—")[:1024], "inline": True},
                     {"name": "📋 Responsável", "value": str(sale.get("responsible") or "—")[:1024], "inline": False},
                     {"name": "📅 Data da venda", "value": discord_br_date(sale.get("date")), "inline": False},
+                    {"name": "Situação da entrega", "value": "Agendada" if scheduled else "Entregue", "inline": False},
+                    *([{"name": "Previsão de entrega", "value": discord_br_date(sale.get("delivery_date")), "inline": False}] if scheduled else ([{"name": "Data da entrega", "value": discord_br_date(sale.get("delivered_at")), "inline": False}] if sale.get("delivered_at") else [])),
                 ],
                 "footer": {"text": "Veterani · Registro de vendas · " + datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")},
             }],
         }
-        discord_request("POST", f"/channels/{DISCORD_SALES_CHANNEL_ID}/messages", payload)
+        channel_id = channel_id or DISCORD_SALES_CHANNEL_ID
+        path = f"/channels/{channel_id}/messages"
+        return discord_request("PATCH" if message_id else "POST", f"{path}/{message_id}" if message_id else path, payload)
     except Exception:
-        app.logger.exception("Discord: falha ao publicar venda")
+        app.logger.exception("Discord: falha ao sincronizar venda")
+        return None
+
+
+def discord_sync_sale(record_id, create=False):
+    try:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT * FROM trade_records WHERE id=%s AND record_type='sale' FOR UPDATE", (record_id,))
+                sale = cur.fetchone()
+                if not sale:
+                    return False
+                message_id = sale.get("discord_message_id")
+                channel_id = sale.get("discord_channel_id") or DISCORD_SALES_CHANNEL_ID
+                if not message_id and not create:
+                    return False  # Não duplicar mensagens antigas sem vínculo.
+                sale["date"] = sale["record_date"]
+                sale["markup_amount"] = float(sale.get("unit_price") or 0) * float(sale["quantity"]) * float(sale.get("markup_percent") or 0) / 100
+                result = discord_send_sale(sale, message_id, channel_id)
+                if not result or not result.get("id"):
+                    return False
+                cur.execute("UPDATE trade_records SET discord_message_id=%s, discord_channel_id=%s WHERE id=%s", (str(result["id"]), str(result.get("channel_id") or channel_id), record_id))
+            conn.commit()
+        return True
+    except Exception:
+        app.logger.exception("Discord: falha ao vincular venda %s", record_id)
+        return False
 
 
 @app.route("/discord/connect")

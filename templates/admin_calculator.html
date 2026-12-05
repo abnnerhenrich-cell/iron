@@ -9,7 +9,7 @@
     </div>
   </div>
   <div class="calculator-frame-shell">
-    <iframe id="ironCalculatorFrame" class="calculator-frame" src="{{ url_for('calculator_app' if calculator_member else 'admin_calculator_app') }}" title="Calculadora Veterani" loading="eager"></iframe>
+    <iframe id="ironCalculatorFrame" class="calculator-frame" src="{{ url_for('calculator_app' if calculator_member else 'admin_calculator_app', v='20261205-cnpj2') }}" title="Calculadora Veterani" loading="eager"></iframe>
   </div>
 </section>
 {% endblock %}
