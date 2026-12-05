@@ -61,7 +61,7 @@ app.config.update(
 DATABASE_URL = os.environ.get("DATABASE_URL")
 ALLOWED_MIMES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 
-TRADE_PRODUCTS = {'AK-103': {'CPF': 100000, 'CNPJ': 61000}, 'TAR-21': {'CPF': 130000, 'CNPJ': 85000}, 'QBZ-95': {'CPF': 160000, 'CNPJ': 110000}, 'M4A4': {'CPF': 200000, 'CNPJ': 140000}, 'M32': {'CPF': 360000, 'CNPJ': 240000}, 'TEC-9': {'CPF': 55000, 'CNPJ': 38000}, 'C4': {'CPF': 50000, 'CNPJ': 35000}}
+TRADE_PRODUCTS = {'AK-103': {'CPF': 100000, 'CNPJ': 61000}, 'TAR-21': {'CPF': 130000, 'CNPJ': 85000}, 'QBZ-95': {'CPF': 160000, 'CNPJ': 110000}, 'M4A4': {'CPF': 200000, 'CNPJ': 140000}, 'M32': {'CPF': 360000, 'CNPJ': 290000}, 'TEC-9': {'CPF': 55000, 'CNPJ': 38000}, 'C4': {'CPF': 50000, 'CNPJ': 35000}}
 
 PERSONAL_GOAL_CATALOG = [
     {"key": "plastico", "title": "Plástico", "icon": "🧴", "image": "materials/plastico.webp", "unit": "un"},
