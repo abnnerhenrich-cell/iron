@@ -2,12 +2,12 @@
 <section class="panel" style="border:1px solid #315b40;margin-bottom:16px;padding:16px">
 <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
 <div style="width:104px;height:104px;flex:none;border-radius:50%;background:conic-gradient(#4ade80 {{ gg.progress }}%,#263b30 0);display:grid;place-items:center"><div style="width:86px;height:86px;border-radius:50%;background:#101b15;display:grid;place-content:center;text-align:center;color:white"><strong>{{ gg.progress }}%</strong><small>concluído</small></div></div>
-<div style="flex:1;min-width:170px"><span class="eyebrow">META GLOBAL</span><h2>{{ money(gg.balance) }}</h2><p>Saldo restante · {{ gg.remaining }}% da meta inicial</p><small>Meta inicial: 60 milhões · +1% ao dia sobre o saldo</small></div>
+<div style="flex:1;min-width:170px"><span class="eyebrow">META GLOBAL</span><h2>{{ money(gg.balance) }}</h2><p>Dívida total acumulada</p><p>Arrecadado: <strong>{{ money(gg.collected) }}</strong></p><p>Falta arrecadar: <strong>{{ money(gg.remaining) }}</strong></p><small>Meta original: 60 milhões · +1% ao dia sobre a dívida total</small></div>
 <a class="btn ghost" href="{{ url_for('notifications') }}">Avisos</a>
 {% if current_user.role == 'admin' and request.endpoint != 'admin_cycles' %}<a class="btn ghost" href="{{ url_for('admin_cycles') }}">Gerenciar</a>{% endif %}
 </div>
 {% if request.endpoint == 'admin_cycles' and current_user.role == 'admin' %}
-<form method="post" action="{{ url_for('global_goal_update') }}" class="form-grid" style="margin-top:16px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><label>Saldo restante<input name="balance" type="number" min="0" step="0.01" required value="{{ gg.balance }}"></label><button class="btn primary">Atualizar saldo</button></form>
+<form method="post" action="{{ url_for('global_goal_update') }}" class="form-grid" style="margin-top:16px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><label>Valor total arrecadado<input name="collected" type="number" min="0" step="0.01" required value="{{ gg.collected }}"></label><button class="btn primary">Atualizar arrecadação</button></form>
 <details style="margin-top:16px"><summary>Histórico de alterações</summary>{% for entry in gg.history %}<p>{{ entry.created_at.strftime('%d/%m/%Y %H:%M UTC') }} · {{ entry.actor }} · {{ money(entry.old_balance) }} → {{ money(entry.new_balance) }}</p>{% else %}<p>Nenhuma alteração.</p>{% endfor %}</details>
 {% endif %}
 </section>

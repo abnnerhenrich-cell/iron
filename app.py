@@ -123,6 +123,7 @@ def init_db():
             cur.execute("""CREATE TABLE IF NOT EXISTS global_goal (
                 id INTEGER PRIMARY KEY CHECK(id=1), balance NUMERIC(24,2) NOT NULL CHECK(balance>=0),
                 accrued_date DATE NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""")
+            cur.execute("ALTER TABLE global_goal ADD COLUMN IF NOT EXISTS collected NUMERIC(24,2)")
             cur.execute("""CREATE TABLE IF NOT EXISTS global_goal_history (
                 id BIGSERIAL PRIMARY KEY, actor TEXT NOT NULL, old_balance NUMERIC(24,2) NOT NULL,
                 new_balance NUMERIC(24,2) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""")
@@ -4866,11 +4867,26 @@ def admin_activate_action_command():
 # Meta global independente dos registros financeiros.
 GLOBAL_GOAL_INITIAL = Decimal("60000000.00")
 
+def global_goal_debt(day):
+    balance = Decimal("61000000.00")
+    for _ in range(max(0, (day - datetime(2026, 12, 4).date()).days)):
+        balance = (balance * Decimal("1.01")).quantize(Decimal("0.01"))
+    return balance
+
 def global_goal_sync(cur, day):
-    cur.execute("INSERT INTO global_goal(id,balance,accrued_date) VALUES (1,%s,%s) ON CONFLICT (id) DO NOTHING", (GLOBAL_GOAL_INITIAL, datetime(2026, 12, 4).date()))
+    cur.execute("INSERT INTO global_goal(id,balance,accrued_date,collected) VALUES (1,%s,%s,0) ON CONFLICT (id) DO NOTHING", (Decimal("61610000.00"), datetime(2026, 12, 5).date()))
     cur.execute("SELECT * FROM global_goal WHERE id=1 FOR UPDATE")
     row = cur.fetchone()
     balance = row["balance"]
+    collected = row["collected"]
+    if collected is None:
+        # Legacy balance may contain manual abatements. Preserve it in history;
+        # require hierarchy to confirm the actual collected amount.
+        balance = global_goal_debt(day)
+        collected = Decimal("0.00")
+        cur.execute("UPDATE global_goal SET balance=%s,collected=%s,accrued_date=%s WHERE id=1", (balance,collected,day))
+        cur.execute("INSERT INTO global_goal_history(actor,old_balance,new_balance) VALUES (%s,%s,%s)", ("Migração — saldo anterior preservado; conferir arrecadação",row["balance"],balance))
+        return balance, collected
     elapsed = (day - row["accrued_date"]).days
     if elapsed > 0:
         for offset in range(elapsed):
@@ -4879,19 +4895,20 @@ def global_goal_sync(cur, day):
                 cur.execute("INSERT INTO global_goal_history(actor,old_balance,new_balance) VALUES (%s,%s,%s)", ("Sistema — 1% " + (row["accrued_date"] + timedelta(days=offset+1)).isoformat(), balance,new))
             balance = new
         cur.execute("UPDATE global_goal SET balance=%s,accrued_date=%s,updated_at=NOW() WHERE id=1", (balance,day))
-    return balance
+    return balance, collected
 
 def global_goal_view(history=False):
     day = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     with get_conn() as conn:
         with conn.cursor() as cur:
-            balance = global_goal_sync(cur, day)
+            balance, collected = global_goal_sync(cur, day)
             entries = []
             if history:
                 cur.execute("SELECT * FROM global_goal_history ORDER BY id DESC LIMIT 50")
                 entries = cur.fetchall()
-    remaining = round(balance / GLOBAL_GOAL_INITIAL * 100, 2)
-    return dict(balance=balance, remaining=remaining, progress=max(0,min(100,100-remaining)), history=entries)
+    remaining = max(Decimal(0), balance-collected)
+    progress = round(min(Decimal(100), collected / balance * 100), 2) if balance else 100
+    return dict(balance=balance, collected=collected, remaining=remaining, progress=progress, history=entries)
 
 @app.post("/admin/meta-global")
 @admin_required
@@ -4900,7 +4917,7 @@ def global_goal_update():
         abort(400)
     validate_csrf()
     try:
-        value = Decimal(request.form.get("balance", ""))
+        value = Decimal(request.form.get("collected", ""))
         if not value.is_finite() or value < 0 or value > Decimal("9999999999999999999999.99"):
             raise ValueError()
         value = value.quantize(Decimal("0.01"))
@@ -4910,9 +4927,9 @@ def global_goal_update():
     day = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     with get_conn() as conn:
         with conn.cursor() as cur:
-            old = global_goal_sync(cur,day)
-            cur.execute("UPDATE global_goal SET balance=%s,updated_at=NOW() WHERE id=1", (value,))
-            cur.execute("INSERT INTO global_goal_history(actor,old_balance,new_balance) VALUES (%s,%s,%s)", (get_current_user()["name"],old,value))
+            _, old = global_goal_sync(cur,day)
+            cur.execute("UPDATE global_goal SET collected=%s,updated_at=NOW() WHERE id=1", (value,))
+            cur.execute("INSERT INTO global_goal_history(actor,old_balance,new_balance) VALUES (%s,%s,%s)", (get_current_user()["name"] + " — arrecadação",old,value))
     flash("Meta global atualizada.", "success")
     return redirect(url_for("admin_cycles"))
 
@@ -4926,8 +4943,8 @@ def global_goal_cron(slot):
     day = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     with get_conn() as conn:
         with conn.cursor() as cur:
-            balance = global_goal_sync(cur,day)
-            if slot != "juros" and balance > 0:
-                message = f"Saldo restante: {money(balance)}. A dívida aumenta 1% ao dia sobre o saldo restante."
+            balance, collected = global_goal_sync(cur,day)
+            if slot != "juros" and balance > collected:
+                message = f"Dívida total: {money(balance)}. Arrecadado: {money(collected)}. Falta arrecadar: {money(balance-collected)}. A dívida aumenta 1% ao dia sobre o total acumulado."
                 create_notification_for_all_members(cur,"Meta Global — Veterani",message,"/dashboard",f"global-goal:{day}:{slot}")
     return {"ok": True}
