@@ -120,6 +120,12 @@ def init_db():
                 ALTER TABLE users
                 ADD COLUMN IF NOT EXISTS approved BOOLEAN NOT NULL DEFAULT FALSE
             """)
+            cur.execute("""CREATE TABLE IF NOT EXISTS global_goal (
+                id INTEGER PRIMARY KEY CHECK(id=1), balance NUMERIC(24,2) NOT NULL CHECK(balance>=0),
+                accrued_date DATE NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""")
+            cur.execute("""CREATE TABLE IF NOT EXISTS global_goal_history (
+                id BIGSERIAL PRIMARY KEY, actor TEXT NOT NULL, old_balance NUMERIC(24,2) NOT NULL,
+                new_balance NUMERIC(24,2) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""")
             cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS discord_user_id TEXT")
             cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS discord_channel_id TEXT")
             cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS discord_linked_at TIMESTAMPTZ")
@@ -851,7 +857,7 @@ def set_remember_cookie(response, token):
 @app.before_request
 def restore_persistent_login():
     # Não é necessário tocar no banco para arquivos estáticos.
-    if request.endpoint in {"static", "discord_action_interactions"}:
+    if request.endpoint in {"static", "discord_action_interactions", "global_goal_cron"}:
         return None
     restore_from_remember_cookie()
     return None
@@ -957,6 +963,7 @@ def restrict_manager_access():
         "service_worker",
         "discord_webhook_events",
         "discord_action_interactions",
+        "global_goal_cron",
         "privacy_policy",
         "terms_of_service",
     }
@@ -1046,7 +1053,7 @@ def format_datetime(value):
 def inject_globals():
     user = get_current_user()
     unread_notifications = 0
-    if user and user["role"] in {"user", "manager", "investigator"}:
+    if user and _authorized_user(user):
         unread_notifications = get_unread_notification_count(user["id"])
     return {
         "current_user": user,
@@ -1055,6 +1062,7 @@ def inject_globals():
         "material_image": material_image,
         "today": date.today(),
         "unread_notifications": unread_notifications,
+        "global_goal": global_goal_view if _authorized_user(user) else None,
     }
 
 def active_cycle_with_goals(user_id=None, open_only=False):
@@ -4853,3 +4861,73 @@ def admin_activate_action_command():
             flash("Não foi possível cadastrar o comando. Confira o token e as permissões da aplicação.", "danger")
         return redirect(url_for("admin_activate_action_command"))
     return render_template("activate_action_command.html")
+
+
+# Meta global independente dos registros financeiros.
+GLOBAL_GOAL_INITIAL = Decimal("60000000.00")
+
+def global_goal_sync(cur, day):
+    cur.execute("INSERT INTO global_goal(id,balance,accrued_date) VALUES (1,%s,%s) ON CONFLICT (id) DO NOTHING", (GLOBAL_GOAL_INITIAL, datetime(2026, 12, 4).date()))
+    cur.execute("SELECT * FROM global_goal WHERE id=1 FOR UPDATE")
+    row = cur.fetchone()
+    balance = row["balance"]
+    elapsed = (day - row["accrued_date"]).days
+    if elapsed > 0:
+        for offset in range(elapsed):
+            new = (balance * Decimal("1.01")).quantize(Decimal("0.01"))
+            if new != balance:
+                cur.execute("INSERT INTO global_goal_history(actor,old_balance,new_balance) VALUES (%s,%s,%s)", ("Sistema — 1% " + (row["accrued_date"] + timedelta(days=offset+1)).isoformat(), balance,new))
+            balance = new
+        cur.execute("UPDATE global_goal SET balance=%s,accrued_date=%s,updated_at=NOW() WHERE id=1", (balance,day))
+    return balance
+
+def global_goal_view(history=False):
+    day = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            balance = global_goal_sync(cur, day)
+            entries = []
+            if history:
+                cur.execute("SELECT * FROM global_goal_history ORDER BY id DESC LIMIT 50")
+                entries = cur.fetchall()
+    remaining = round(balance / GLOBAL_GOAL_INITIAL * 100, 2)
+    return dict(balance=balance, remaining=remaining, progress=max(0,min(100,100-remaining)), history=entries)
+
+@app.post("/admin/meta-global")
+@admin_required
+def global_goal_update():
+    if not session.get("_csrf"):
+        abort(400)
+    validate_csrf()
+    try:
+        value = Decimal(request.form.get("balance", ""))
+        if not value.is_finite() or value < 0 or value > Decimal("9999999999999999999999.99"):
+            raise ValueError()
+        value = value.quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        flash("Informe um saldo válido.", "danger")
+        return redirect(url_for("admin_cycles"))
+    day = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            old = global_goal_sync(cur,day)
+            cur.execute("UPDATE global_goal SET balance=%s,updated_at=NOW() WHERE id=1", (value,))
+            cur.execute("INSERT INTO global_goal_history(actor,old_balance,new_balance) VALUES (%s,%s,%s)", (get_current_user()["name"],old,value))
+    flash("Meta global atualizada.", "success")
+    return redirect(url_for("admin_cycles"))
+
+@app.get("/api/cron/meta-global/<slot>")
+def global_goal_cron(slot):
+    secret = os.environ.get("CRON_SECRET", "")
+    if not secret or not secrets.compare_digest(request.headers.get("Authorization", ""), "Bearer " + secret):
+        abort(401)
+    if slot not in {"juros", "manha", "noite"}:
+        abort(404)
+    day = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            balance = global_goal_sync(cur,day)
+            if slot != "juros" and balance > 0:
+                message = f"Saldo restante: {money(balance)}. A dívida aumenta 1% ao dia sobre o saldo restante."
+                create_notification_for_all_members(cur,"Meta Global — Veterani",message,"/dashboard",f"global-goal:{day}:{slot}")
+    return {"ok": True}

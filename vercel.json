@@ -1,0 +1,16 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/meta-global/juros",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/meta-global/manha",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/meta-global/noite",
+      "schedule": "0 23 * * *"
+    }
+  ]
+}
