@@ -76,15 +76,18 @@
         <input name="seller" required value="{{ edit_record['seller'] if edit_record else '' }}" placeholder="Nome do vendedor">
       </label>
       {% else %}
-      <label>Fornecedor
+      <label>Nome do fornecedor
         <input name="supplier" required value="{{ edit_record['supplier'] if edit_record else '' }}" placeholder="Nome do fornecedor">
+      </label>
+      <label>Família
+        <input name="family" maxlength="200" value="{{ (edit_record['family'] or '') if edit_record else '' }}" placeholder="Nome da família">
       </label>
       <label>Documento / tipo
         <input name="document_type" value="{{ edit_record['document_type'] if edit_record else '' }}" placeholder="Preenchimento livre">
       </label>
       {% endif %}
 
-      <label>G. Responsável
+      <label>Gerente responsável
         <input name="responsible" required value="{{ edit_record['responsible'] if edit_record else '' }}" placeholder="Responsável">
       </label>
 
@@ -93,6 +96,9 @@
       </label>
 
       {% if is_sale %}
+      <label>Família
+        <input name="family" maxlength="200" value="{{ (edit_record['family'] or '') if edit_record else '' }}" placeholder="Nome da família">
+      </label>
       <label>Contato
         <input name="contact" id="tradeContact" value="{{ edit_record['contact'] if edit_record else '' }}" placeholder="(00) 00000-0000">
       </label>
@@ -187,7 +193,7 @@
 
   <form method="get" class="trade-filters">
     <input type="hidden" name="view" value="history">
-    <input type="search" name="q" value="{{ q }}" placeholder="Pesquisar nome, produto, documento, contato...">
+    <input type="search" name="q" value="{{ q }}" placeholder="Pesquisar nome, família, produto, documento, contato...">
     <select name="type">
 {% if not sales_only %}      <option value="all" {{ 'selected' if kind=='all' else '' }}>Todos</option>{% endif %}
       <option value="sale" {{ 'selected' if kind=='sale' else '' }}>Vendas</option>
@@ -219,6 +225,7 @@
         {% endif %}
         <div><span>Responsável</span><strong>{{ r['responsible'] }}</strong></div>
         <div><span>Comprador</span><strong>{{ r['buyer'] }}</strong></div>
+        <div><span>Família</span><strong>{{ r['family'] or '—' }}</strong></div>
         <div><span>Valor unitário</span><strong>{{ money(r['unit_price']) if r['unit_price'] is not none else '—' }}</strong></div>
         <div><span>Acréscimo</span><strong>+{{ r['markup_percent']|round|int }}%</strong></div>
         <div><span>Quantidade</span><strong>{{ r['quantity']|round|int }}</strong></div>

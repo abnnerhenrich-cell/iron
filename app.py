@@ -61,9 +61,9 @@ app.config.update(
 DATABASE_URL = os.environ.get("DATABASE_URL")
 ALLOWED_MIMES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 
-TRADE_PRODUCTS = {'AK-103': {'CPF': 100000, 'CNPJ': 61000}, 'TAR-21': {'CPF': 130000, 'CNPJ': 85000}, 'QBZ-95': {'CPF': 160000, 'CNPJ': 110000}, 'M4A4': {'CPF': 200000, 'CNPJ': 140000}, 'M32': {'CPF': 360000, 'CNPJ': 290000}, 'TEC-9': {'CPF': 55000, 'CNPJ': 38000}, 'C4': {'CPF': 50000, 'CNPJ': 35000}}
+TRADE_PRODUCTS = {'AK-103': {'CPF': 100000, 'CNPJ': 61000}, 'TAR-21': {'CPF': 130000, 'CNPJ': 85000}, 'QBZ-95': {'CPF': 160000, 'CNPJ': 110000}, 'M4A4': {'CPF': 200000, 'CNPJ': 140000}, 'M32': {'CPF': 360000, 'CNPJ': 240000}, 'TEC-9': {'CPF': 55000, 'CNPJ': 38000}, 'C4': {'CPF': 50000, 'CNPJ': 35000}}
 
-PERSONAL_GOAL_CATALOG = [
+LEGACY_PERSONAL_GOAL_CATALOG = [
     {"key": "plastico", "title": "Plástico", "icon": "🧴", "image": "materials/plastico.webp", "unit": "un"},
     {"key": "borracha", "title": "Borracha", "icon": "🛞", "image": "materials/borracha.webp", "unit": "un"},
     {"key": "vidro", "title": "Vidro", "icon": "🪟", "image": "materials/vidro.webp", "unit": "un"},
@@ -74,6 +74,8 @@ PERSONAL_GOAL_CATALOG = [
     {"key": "lona", "title": "Lona", "icon": "🧵", "image": "materials/lona.webp", "unit": "un"},
     {"key": "dinheiro", "title": "Dinheiro Sujo ou Limpo", "icon": "💵", "image": "materials/dinheiro.webp", "unit": "un"},
 ]
+
+PERSONAL_GOAL_CATALOG = [{'key': 'explosivo', 'title': 'Explosivo', 'icon': '📦', 'image': 'materials/explosivo.webp', 'unit': 'un'}, {'key': 'sucata_metal', 'title': 'Sucata de Metal', 'icon': '📦', 'image': 'materials/sucata_metal.webp', 'unit': 'un'}, {'key': 'pecas_arma', 'title': 'Peças de Arma', 'icon': '📦', 'image': 'materials/pecas_arma.webp', 'unit': 'un'}, {'key': 'corpo_fuzil', 'title': 'Corpo de Fuzil', 'icon': '📦', 'image': 'materials/corpo_fuzil.webp', 'unit': 'un'}, {'key': 'corpo_pistola', 'title': 'Corpo de Pistola', 'icon': '📦', 'image': 'materials/corpo_pistola.webp', 'unit': 'un'}, {'key': 'corpo_sub', 'title': 'Corpo de Sub', 'icon': '📦', 'image': 'materials/corpo_sub.webp', 'unit': 'un'}, {'key': 'dinheiro_limpo', 'title': 'Dinheiro Limpo', 'icon': '💵', 'image': 'materials/dinheiro.webp', 'unit': 'un'}, {'key': 'dinheiro_sujo', 'title': 'Dinheiro Sujo', 'icon': '💵', 'image': 'materials/dinheiro.webp', 'unit': 'un'}]
 
 def get_conn():
     if not DATABASE_URL:
@@ -410,6 +412,7 @@ def init_db():
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 )
             """)
+            cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS family TEXT")
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS price_type TEXT")
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS unit_price NUMERIC(14,2)")
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS markup_percent NUMERIC(5,2) NOT NULL DEFAULT 0")
@@ -1014,7 +1017,7 @@ def restrict_manager_access():
 def material_image(title):
     """Retorna a imagem do material padrão pelo título da meta."""
     wanted = (title or "").strip().casefold()
-    for material in PERSONAL_GOAL_CATALOG:
+    for material in PERSONAL_GOAL_CATALOG + LEGACY_PERSONAL_GOAL_CATALOG:
         if material["title"].strip().casefold() == wanted:
             return material["image"]
     return None
@@ -3865,13 +3868,14 @@ def admin_trades():
                         COALESCE(supplier,'') ILIKE %s OR
                         COALESCE(responsible,'') ILIKE %s OR
                         COALESCE(buyer,'') ILIKE %s OR
+                        COALESCE(family,'') ILIKE %s OR
                         COALESCE(contact,'') ILIKE %s OR
                         COALESCE(document,'') ILIKE %s OR
                         COALESCE(product,'') ILIKE %s
                     )
                 """)
                 like = f"%{q}%"
-                params.extend([like] * 7)
+                params.extend([like] * 8)
             if date_from:
                 where.append("record_date >= %s")
                 params.append(date_from)
@@ -3924,6 +3928,7 @@ def admin_trade_save():
 
     responsible = (request.form.get("responsible") or "").strip()
     buyer = (request.form.get("buyer") or "").strip()
+    family = (request.form.get("family") or "").strip()[:200] or None
     product = (request.form.get("product") or "").strip()
     record_date = (request.form.get("record_date") or "").strip()
     quantity = parse_trade_number(request.form.get("quantity"))
@@ -3991,7 +3996,7 @@ def admin_trade_save():
                     cur.execute("""
                         UPDATE trade_records
                         SET record_type=%s, seller=%s, supplier=%s, responsible=%s,
-                            buyer=%s, contact=%s, document_type=%s, document=%s,
+                            buyer=%s, family=%s, contact=%s, document_type=%s, document=%s,
                             product=%s, price_type=%s, unit_price=%s, markup_percent=%s,
                             quantity=%s, total=%s, record_date=%s,
                             delivery_status=%s, delivery_date=%s, notes=%s,
@@ -3999,7 +4004,7 @@ def admin_trade_save():
                             updated_at=NOW()
                         WHERE id=%s
                     """ + (" AND record_type='sale'" if admin["role"] == "investigator" else ""), (
-                        record_type, seller, supplier, responsible, buyer,
+                        record_type, seller, supplier, responsible, buyer, family,
                         contact, document_type, document, product, price_type, unit_price, markup_percent,
                         quantity, total, record_date, delivery_status, delivery_date,
                         notes, delivery_status, record_id
@@ -4011,15 +4016,15 @@ def admin_trade_save():
                 else:
                     cur.execute("""
                         INSERT INTO trade_records(
-                            record_type, seller, supplier, responsible, buyer,
+                            record_type, seller, supplier, responsible, buyer, family,
                             contact, document_type, document, product, price_type,
                             unit_price, markup_percent, quantity, total, record_date, delivery_status,
                             delivery_date, notes, created_by
                         )
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         RETURNING id
                     """, (
-                        record_type, seller, supplier, responsible, buyer,
+                        record_type, seller, supplier, responsible, buyer, family,
                         contact, document_type, document, product, price_type,
                         unit_price, markup_percent, quantity, total, record_date, delivery_status,
                         delivery_date, notes, admin["id"]
@@ -4034,9 +4039,8 @@ def admin_trade_save():
             flash(f"Não foi possível salvar o registro ({type(exc).__name__}).", "danger")
             return redirect(url_for("admin_trades", view=record_type))
 
-    if record_type == "sale":
-        if not discord_sync_sale(record_id, create=new_record):
-            flash("Venda salva, mas a mensagem do Discord não pôde ser sincronizada.", "warning")
+    if not discord_sync_sale(record_id, create=new_record):
+        flash("Registro salvo, mas a mensagem do Discord não pôde ser sincronizada.", "warning")
     flash("Venda salva com sucesso." if record_type == "sale" else "Compra salva com sucesso.", "success")
     return redirect(url_for("admin_trades", view="history"))
 
@@ -4568,25 +4572,27 @@ def discord_send_sale(sale, message_id=None, channel_id=None):
     if not os.getenv("DISCORD_BOT_TOKEN"):
         return
     try:
+        purchase = sale.get("record_type") == "purchase"
         scheduled = sale.get("delivery_status") == "scheduled"
         payload = {
             "allowed_mentions": {"parse": []},
             "embeds": [{
-                "title": "🛍️ NOVA VENDA REGISTRADA",
+                "title": "📦 NOVA COMPRA REGISTRADA" if purchase else "🛍️ NOVA VENDA REGISTRADA",
                 "color": 0xEAB308 if scheduled else 0x248046,
                 "fields": [
                     {"name": "📦 Produto", "value": str(sale.get("product") or "—")[:1024], "inline": True},
                     {"name": "🔢 Quantidade", "value": discord_number(sale.get("quantity")), "inline": True},
                     {"name": "💰 Valor total", "value": "R$ " + discord_number(sale.get("total")), "inline": False},
                     {"name": "📈 Acréscimo", "value": ("Sim — " + discord_number(sale.get("markup_percent")) + "% (R$ " + discord_number(sale.get("markup_amount")) + ")") if float(sale.get("markup_percent") or 0) > 0 else "Não (0%)", "inline": False},
-                    {"name": "👤 Vendedor", "value": str(sale.get("seller") or "—")[:1024], "inline": True},
+                    {"name": "Fornecedor" if purchase else "👤 Vendedor", "value": str(sale.get("supplier" if purchase else "seller") or "—")[:1024], "inline": True},
                     {"name": "🤝 Comprador", "value": str(sale.get("buyer") or "—")[:1024], "inline": True},
+                    {"name": "Família", "value": str(sale.get("family") or "—")[:200], "inline": True},
                     {"name": "📋 Responsável", "value": str(sale.get("responsible") or "—")[:1024], "inline": False},
-                    {"name": "📅 Data da venda", "value": discord_br_date(sale.get("date")), "inline": False},
-                    {"name": "Situação da entrega", "value": "Agendada" if scheduled else "Entregue", "inline": False},
+                    {"name": "Data da compra" if purchase else "📅 Data da venda", "value": discord_br_date(sale.get("date")), "inline": False},
+                    *([] if purchase else [{"name": "Situação da entrega", "value": "Agendada" if scheduled else "Entregue", "inline": False}]),
                     *([{"name": "Previsão de entrega", "value": discord_br_date(sale.get("delivery_date")), "inline": False}] if scheduled else ([{"name": "Data da entrega", "value": discord_br_date(sale.get("delivered_at")), "inline": False}] if sale.get("delivered_at") else [])),
                 ],
-                "footer": {"text": "Veterani · Registro de vendas · " + datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")},
+                "footer": {"text": ("Veterani · Registro de compras · " if purchase else "Veterani · Registro de vendas · ") + datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")},
             }],
         }
         channel_id = channel_id or DISCORD_SALES_CHANNEL_ID
@@ -4601,12 +4607,12 @@ def discord_sync_sale(record_id, create=False):
     try:
         with get_conn() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT * FROM trade_records WHERE id=%s AND record_type='sale' FOR UPDATE", (record_id,))
+                cur.execute("SELECT * FROM trade_records WHERE id=%s FOR UPDATE", (record_id,))
                 sale = cur.fetchone()
                 if not sale:
                     return False
                 message_id = sale.get("discord_message_id")
-                channel_id = sale.get("discord_channel_id") or DISCORD_SALES_CHANNEL_ID
+                channel_id = sale.get("discord_channel_id") or (os.getenv("DISCORD_PURCHASES_CHANNEL_ID") or DISCORD_SALES_CHANNEL_ID if sale.get("record_type") == "purchase" else DISCORD_SALES_CHANNEL_ID)
                 if not message_id and not create:
                     return False  # Não duplicar mensagens antigas sem vínculo.
                 sale["date"] = sale["record_date"]
