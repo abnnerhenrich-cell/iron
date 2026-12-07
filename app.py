@@ -425,6 +425,8 @@ def init_db():
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS markup_percent NUMERIC(5,2) NOT NULL DEFAULT 0")
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS discord_message_id TEXT")
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS discord_channel_id TEXT")
+            cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS discord_previous_channel_id TEXT")
+            cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS discord_previous_message_id TEXT")
             cur.execute("ALTER TABLE trade_records ADD COLUMN IF NOT EXISTS delivered_at DATE")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_trade_records_date ON trade_records(record_date DESC)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_trade_records_type ON trade_records(record_type)")
@@ -3748,6 +3750,7 @@ CALC_PRODUCTS = [
     {'id': 'receptor_inferior', 'name': 'Receptor Inferior', 'materials': [['Alumínio', 140], ['Cobre', 150], ['Real Sujo', 625], ['Sucata de Metal', 20]]},
     {'id': 'receptor_inferior_usinado', 'name': 'Receptor Inferior Usinado', 'materials': [['Alumínio', 140], ['Cobre', 150], ['Real Sujo', 625], ['Sucata de Metal', 20]]},
     {'id': 'fios_cobre', 'name': 'Fios de Cobre', 'materials': [['Cobre', 10], ['Real Sujo', 300]]},
+    {'id': 'tubo_plastico', 'name': 'Tubo de Plástico', 'materials': [['Real Sujo', 300], ['Plástico', 10]]},
     {'id': 'talas_madeira', 'name': 'Talas de Madeira', 'materials': [['Alumínio', 140], ['Cobre', 150], ['Real Sujo', 625], ['Sucata de Metal', 20]]},
 ]
 CALC_TYPES = ["CPF", "CNPJ", "Parceria", "Aliança"]
@@ -4392,6 +4395,7 @@ DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "1564340327249223720")
 DISCORD_GUILD_ID = os.getenv("DISCORD_GUILD_ID", "1319723201743552677")
 DISCORD_MANAGEMENT_ROLE_ID = os.getenv("DISCORD_MANAGEMENT_ROLE_ID", "1564336547950493746")
 DISCORD_META_CATEGORY_ID = os.getenv("DISCORD_META_CATEGORY_ID", "1486815221619232839")
+DISCORD_ORDERS_CHANNEL_ID = os.getenv("DISCORD_ORDERS_CHANNEL_ID", "1556355320476082288")
 DISCORD_SALES_CHANNEL_ID = os.getenv("DISCORD_SALES_CHANNEL_ID", "1556355351102628032")
 DISCORD_REDIRECT_URI = os.getenv("DISCORD_REDIRECT_URI", "https://veterani.vercel.app/discord/callback")
 
@@ -4621,16 +4625,38 @@ def discord_sync_sale(record_id, create=False):
                 if not sale:
                     return False
                 message_id = sale.get("discord_message_id")
-                channel_id = sale.get("discord_channel_id") or (os.getenv("DISCORD_PURCHASES_CHANNEL_ID") or DISCORD_SALES_CHANNEL_ID if sale.get("record_type") == "purchase" else DISCORD_SALES_CHANNEL_ID)
+                purchase = sale.get("record_type") == "purchase"
+                channel_id = sale.get("discord_channel_id") or (os.getenv("DISCORD_PURCHASES_CHANNEL_ID") or DISCORD_SALES_CHANNEL_ID if purchase else DISCORD_SALES_CHANNEL_ID)
+                target = channel_id if purchase else (DISCORD_ORDERS_CHANNEL_ID if sale.get("delivery_status") == "scheduled" else DISCORD_SALES_CHANNEL_ID)
                 if not message_id and not create:
                     return False  # Não duplicar mensagens antigas sem vínculo.
+                previous_id = sale.get("discord_previous_message_id")
+                previous_channel = sale.get("discord_previous_channel_id")
+                # Limpar uma mensagem anterior pendente antes de nova transferência.
+                if previous_id and previous_channel:
+                    try:
+                        discord_request("DELETE", f"/channels/{previous_channel}/messages/{previous_id}")
+                    except urllib.error.HTTPError as exc:
+                        if exc.code != 404:
+                            raise
+                    cur.execute("UPDATE trade_records SET discord_previous_message_id=NULL, discord_previous_channel_id=NULL WHERE id=%s", (record_id,))
                 sale["date"] = sale["record_date"]
                 sale["markup_amount"] = float(sale.get("unit_price") or 0) * float(sale["quantity"]) * float(sale.get("markup_percent") or 0) / 100
-                result = discord_send_sale(sale, message_id, channel_id)
+                moving = bool(message_id and str(channel_id) != str(target))
+                result = discord_send_sale(sale, None if moving else message_id, target)
                 if not result or not result.get("id"):
                     return False
-                cur.execute("UPDATE trade_records SET discord_message_id=%s, discord_channel_id=%s WHERE id=%s", (str(result["id"]), str(result.get("channel_id") or channel_id), record_id))
-            conn.commit()
+                cur.execute("UPDATE trade_records SET discord_message_id=%s, discord_channel_id=%s, discord_previous_message_id=%s, discord_previous_channel_id=%s WHERE id=%s", (str(result["id"]), str(result.get("channel_id") or target), str(message_id) if moving else None, str(channel_id) if moving else None, record_id))
+                # Persistir o novo vínculo antes de excluir a mensagem antiga.
+                conn.commit()
+                if moving:
+                    try:
+                        discord_request("DELETE", f"/channels/{channel_id}/messages/{message_id}")
+                    except urllib.error.HTTPError as exc:
+                        if exc.code != 404:
+                            raise
+                    cur.execute("UPDATE trade_records SET discord_previous_message_id=NULL, discord_previous_channel_id=NULL WHERE id=%s AND discord_previous_message_id=%s", (record_id, str(message_id)))
+                    conn.commit()
         return True
     except Exception:
         app.logger.exception("Discord: falha ao vincular venda %s", record_id)

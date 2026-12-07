@@ -43,7 +43,7 @@
     <div class="product-grid">
     {% for p in products %}
     {% if loop.index == 8 %}</div><h2 style="margin-top:24px">Produção</h2><div class="product-grid">{% endif %}
-    {% set production = p.id in ['pecas_media','pecas_leve','pecas_armas','corpo_sub','parafusos','sucata','mola','explosivos','gazua','corpo_rifle','pecas_pesada','corpo_pistola','mecanismo_gatilho','receptor_inferior','receptor_inferior_usinado','fios_cobre','talas_madeira'] %}
+    {% set production = p.id in ['pecas_media','pecas_leve','pecas_armas','corpo_sub','parafusos','sucata','mola','explosivos','gazua','corpo_rifle','pecas_pesada','corpo_pistola','mecanismo_gatilho','receptor_inferior','receptor_inferior_usinado','fios_cobre','talas_madeira','tubo_plastico'] %}
       <section class="produto" data-product="{{ p.id }}" data-production="{{ 1 if production else 0 }}">
         <div class="card-header"><div><span class="card-kicker">{{ 'PRODUÇÃO' if production else 'COMÉRCIO' }}</span><h2>{{ p.name }}</h2></div><span class="card-index">0{{ loop.index }}</span></div>
         <div class="field-group"><label>Quantidade</label><div class="stepper"><button type="button" class="stepper-btn" data-step="-1">−</button><input class="quantidade" type="number" min="0" step="1" value="0"><button type="button" class="stepper-btn" data-step="1">+</button></div></div>
