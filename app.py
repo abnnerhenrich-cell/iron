@@ -984,7 +984,7 @@ def restrict_manager_access():
         # Vinculação Discord permitida a qualquer membro autenticado, inclusive Gerente
         "discord_connect", "discord_callback",
 
-        "investigative_home", "investigative_folder", "investigative_image", "investigative_cover", "investigative_attachment", "investigative_delete_folder", "investigative_delete_entry",
+        "investigative_home", "investigative_folder", "investigative_image", "investigative_cover", "investigative_update_cover", "investigative_attachment", "investigative_delete_folder", "investigative_delete_entry",
         # Painel normal de membro
         "member_home",
         "dashboard",
@@ -4121,8 +4121,8 @@ def investigative_home():
         title = (request.form.get("title") or "").strip()[:140]
         try:
             cover, mime = _invest_image(request.files.get("cover"))
-            if not title or not cover:
-                raise ValueError("Informe o nome e a foto de capa da pasta.")
+            if not title:
+                raise ValueError("Informe o nome da pasta.")
             with get_conn() as conn:
                 with conn.cursor() as cur:
                     cur.execute("INSERT INTO investigative_folders(title,created_by,cover_data,cover_mime) VALUES (%s,%s,%s,%s)",
@@ -4141,6 +4141,24 @@ def investigative_home():
                 ORDER BY f.created_at DESC""")
             folders=cur.fetchall()
     return render_template("investigative_home.html",folders=folders)
+
+
+@app.route("/investigativa/<int:folder_id>/capa", methods=["POST"])
+@investigator_access
+def investigative_update_cover(folder_id):
+    try:
+        cover, mime = _invest_image(request.files.get("cover"))
+        if not cover:
+            raise ValueError("Selecione uma imagem de capa.")
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE investigative_folders SET cover_data=%s,cover_mime=%s WHERE id=%s RETURNING id", (cover,mime,folder_id))
+                if not cur.fetchone(): abort(404)
+            conn.commit()
+        flash("Capa atualizada.", "success")
+    except ValueError as exc:
+        flash(str(exc), "error")
+    return redirect(url_for("investigative_folder", folder_id=folder_id))
 
 
 @app.route("/investigativa/capa/<int:folder_id>")
